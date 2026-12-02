@@ -46,6 +46,7 @@ export function ReadOnlyDocument({
       openDocument,
       askAi: noop,
       focusCanvas: noop,
+      saveNow: () => Promise.resolve(),
     }),
     [openDocument],
   );

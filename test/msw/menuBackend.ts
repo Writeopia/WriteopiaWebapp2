@@ -1,6 +1,7 @@
 import { http, HttpResponse } from "msw";
 
 import type { Document, DocumentTag, Folder } from "~/core/models";
+import type { WebPresentation } from "~/features/presentations/api";
 
 import { aDocument, aFolder, WORKSPACE_ID } from "../fixtures";
 import { apiUrl } from "./handlers";
@@ -12,6 +13,8 @@ type MenuBackendState = {
   tags: DocumentTag[];
   /** The ids of the documents the user marked as favorites. */
   favorites: Set<string>;
+  /** The presentations published as web pages. */
+  presentations: WebPresentation[];
 };
 
 type Call = { method: string; path: string; body: unknown };
@@ -33,6 +36,7 @@ export function menuBackend(
     documents: structuredClone(initial.documents ?? []),
     tags: structuredClone(initial.tags ?? []),
     favorites: new Set(initial.favorites ?? []),
+    presentations: structuredClone(initial.presentations ?? []),
   };
   const calls: Call[] = [];
   /** What the summary endpoint answers; a test changes it to try the other branches. */
@@ -201,6 +205,26 @@ export function menuBackend(
       if (body.favorite) state.favorites.add(documentId);
       else state.favorites.delete(documentId);
       return new HttpResponse("OK");
+    }),
+
+    http.get(docs("/web-presentations"), () =>
+      HttpResponse.json({ presentations: state.presentations }),
+    ),
+
+    http.put(docs("/web-presentation/:presentationId"), async ({ request, params }) => {
+      const body = (await record(request)) as { folderId?: string; favorite?: boolean };
+      const presentation = state.presentations.find((each) => each.id === params.presentationId);
+      if (!presentation) return HttpResponse.json({ error: "Not found" }, { status: 404 });
+
+      if (body.folderId !== undefined) presentation.folderId = body.folderId;
+      if (body.favorite !== undefined) presentation.favorite = body.favorite;
+      return HttpResponse.json({ presentation });
+    }),
+
+    http.delete(docs("/web-presentation/:presentationId"), async ({ request, params }) => {
+      await record(request);
+      state.presentations = state.presentations.filter((each) => each.id !== params.presentationId);
+      return new HttpResponse(null, { status: 200 });
     }),
   );
 

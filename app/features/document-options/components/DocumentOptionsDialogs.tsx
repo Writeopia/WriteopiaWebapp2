@@ -6,10 +6,12 @@ import { ApiError } from "~/core/api";
 import { t } from "~/core/i18n";
 import type { Icon } from "~/core/models";
 import { Button, Dialog, showToast, Spinner } from "~/core/ui";
+import { useEditorActions } from "~/features/editor/components/editorContext";
 import { useEditor } from "~/features/editor/state/store";
 import { deleteDocuments } from "~/features/menu/api";
 import { IconPicker } from "~/features/menu/components/IconPicker";
 import { menuKeys } from "~/features/menu/queries";
+import { PresentationDialog } from "~/features/presentations/components/PresentationDialog";
 import { useWorkspace } from "~/features/workspaces/WorkspaceContext";
 
 import { isPublished, setPublished, siteUrl } from "../api";
@@ -42,6 +44,8 @@ export function DocumentOptionsDialogs({
       return <AddTagDialog onClose={onClose} />;
     case "publish":
       return <PublishDialog onClose={onClose} onPremiumRequired={() => open("premium")} />;
+    case "presentation":
+      return <PresentationHost onClose={onClose} onPremiumRequired={() => open("premium")} />;
     case "premium":
       return <PremiumDialog onClose={onClose} />;
     case "delete":
@@ -184,6 +188,28 @@ function PublishDialog({
         )}
       </div>
     </Dialog>
+  );
+}
+
+function PresentationHost({
+  onClose,
+  onPremiumRequired,
+}: {
+  onClose: () => void;
+  onPremiumRequired: () => void;
+}) {
+  const { workspace } = useWorkspace();
+  const { document } = useDocumentOptions();
+  const { saveNow } = useEditorActions();
+
+  return (
+    <PresentationDialog
+      workspaceId={workspace.id}
+      documentId={document.id}
+      saveFirst={saveNow}
+      onClose={onClose}
+      onPremiumRequired={onPremiumRequired}
+    />
   );
 }
 

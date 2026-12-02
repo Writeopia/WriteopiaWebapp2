@@ -18,6 +18,8 @@ export type EditorActions = {
   askAi: () => void;
   /** The element that takes the keys while blocks are selected. */
   focusCanvas: () => void;
+  /** Sends the edits not saved yet; resolves once the backend has them. */
+  saveNow: () => Promise<void>;
 };
 
 export const EditorActionsContext = createContext<EditorActions | null>(null);

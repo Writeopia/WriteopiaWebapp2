@@ -4,7 +4,7 @@ import type { Document, DocumentTag, Icon } from "~/core/models";
 
 /** The dialogs around an open document. */
 export type OptionsDialog =
-  "header" | "icon" | "tags" | "addTag" | "publish" | "premium" | "delete" | null;
+  "header" | "icon" | "tags" | "addTag" | "publish" | "presentation" | "premium" | "delete" | null;
 
 /** The fields of a document the options change, saved without its steps. */
 export type DocumentChanges = Partial<Pick<Document, "icon" | "tagIds" | "isLocked">>;

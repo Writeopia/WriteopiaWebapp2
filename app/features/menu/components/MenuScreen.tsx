@@ -39,6 +39,7 @@ import {
   folderContentsQuery,
   folderPathQuery,
   type MoveTarget,
+  presentationsQuery,
   useSummarize,
   workspaceDocumentsQuery,
 } from "../queries";
@@ -76,6 +77,23 @@ function useViewContents(view: MenuView) {
 }
 
 /**
+ * The presentations the view lists: the ones of the folder, or the favorite ones. The tag views
+ * have none, since presentations have no tags.
+ */
+function useViewPresentations(view: MenuView) {
+  const workspaceId = useWorkspace().workspace.id;
+
+  return useQuery({
+    ...presentationsQuery(workspaceId),
+    enabled: view.kind !== "tag",
+    select: (all) =>
+      all.filter((presentation) =>
+        view.kind === "folder" ? presentation.folderId === view.folderId : presentation.favorite,
+      ),
+  }).data;
+}
+
+/**
  * The document menu: the folders and the documents of a view as cards, with the ways to show,
  * sort, create, select, move and delete them. Mounted again for each view (a key on the
  * route), so the selection never carries from one folder to another.
@@ -90,6 +108,7 @@ export function MenuScreen({ view }: { view: MenuView }) {
   const createDocument = useCreateDocument();
 
   const contents = useViewContents(view);
+  const presentations = useViewPresentations(view);
   const path = useQuery(
     folderPathQuery(workspaceId, view.kind === "folder" ? view.folderId : ROOT_FOLDER_ID),
   );
@@ -100,8 +119,8 @@ export function MenuScreen({ view }: { view: MenuView }) {
       view.kind === "tag"
         ? { ...data, documents: data.documents.filter((doc) => doc.tagIds.includes(view.tagId)) }
         : data;
-    return sortEntries(entriesOf(listed), orderBy);
-  }, [data, view, orderBy]);
+    return sortEntries(entriesOf(listed, view.kind === "tag" ? [] : presentations), orderBy);
+  }, [data, presentations, view, orderBy]);
 
   // Ids that are no longer listed (deleted, moved away) drop out of the selection by themselves.
   const [picked, dispatch] = useReducer(selectionReducer, EMPTY_SELECTION);

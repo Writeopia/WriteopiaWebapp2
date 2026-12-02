@@ -9,6 +9,7 @@ import {
   type Workspace,
 } from "~/core/models";
 import { rankAt } from "~/core/rank/rank";
+import type { WebPresentation } from "~/features/presentations/api";
 
 import usingCommands from "./document-using-commands.json";
 
@@ -91,6 +92,22 @@ export function aFolder(overrides: Partial<Folder> = {}): Folder {
 }
 
 /** A real document, written by the desktop app: headings, spans, a header color, an icon. */
+export function aPresentation(overrides: Partial<WebPresentation> = {}): WebPresentation {
+  const id = overrides.id ?? "deck";
+  return {
+    id,
+    documentId: "doc-1",
+    folderId: "root",
+    title: "A deck",
+    url: `https://slides.example.com/${id}/index.html`,
+    sizeBytes: 1000,
+    createdAt: 1,
+    updatedAt: 1,
+    favorite: false,
+    ...overrides,
+  };
+}
+
 export function theUsingCommandsDocument(): Document {
   return documentSchema.parse({ ...usingCommands, workspaceId: WORKSPACE_ID });
 }

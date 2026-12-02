@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { FileText, Presentation, Search } from "lucide-react";
+import { FileText, Search } from "lucide-react";
 import { type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 
@@ -23,8 +23,7 @@ export const FOCUS_SEARCH_EVENT = "writeopia:focus-search";
 
 /**
  * SearchView.swift: the search is a screen of its own, like the other places of the app. The
- * recent documents while nothing is typed, the documents and the presentations that match once
- * something is. The words are kept in the address (?q=), so Back from a result comes back to
+ * recent documents while nothing is typed, the documents that match once something is. The words are kept in the address (?q=), so Back from a result comes back to
  * them. Arrows move, Enter opens.
  */
 export function SearchScreen() {
@@ -88,8 +87,7 @@ export function SearchScreen() {
   const waiting = typed !== debounced || source.isPending;
   const selected = Math.min(active, Math.max(results.length - 1, 0));
 
-  const open = (result: SearchResult) =>
-    void navigate(appPaths.document(result.kind === "document" ? result.id : result.documentId));
+  const open = (result: SearchResult) => void navigate(appPaths.document(result.id));
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (results.length === 0) return;
@@ -186,16 +184,13 @@ export function SearchScreen() {
                       <span className="truncate text-on-bg">
                         <Highlighted text={result.title || t("untitled")} query={debounced} />
                       </span>
-                      {result.kind === "document" && result.snippet && (
+                      {result.snippet && (
                         <span className="truncate text-sm text-text-lighter">
                           <Highlighted
                             text={snippetWindow(result.snippet, debounced)}
                             query={debounced}
                           />
                         </span>
-                      )}
-                      {result.kind === "presentation" && (
-                        <span className="text-sm text-text-lighter">{t("searchPresentation")}</span>
                       )}
                     </div>
                   </li>
@@ -210,9 +205,6 @@ export function SearchScreen() {
 }
 
 function ResultIcon({ result }: { result: SearchResult }) {
-  if (result.kind === "presentation") {
-    return <Presentation size={18} aria-hidden className="mt-0.5 shrink-0 text-text-lighter" />;
-  }
   if (result.icon) {
     return <ItemIcon icon={result.icon} kind="document" size={18} className="mt-0.5 shrink-0" />;
   }

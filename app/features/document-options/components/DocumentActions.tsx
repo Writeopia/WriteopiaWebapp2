@@ -9,6 +9,7 @@ import {
   Lock,
   LockOpen,
   MoreHorizontal,
+  Presentation,
   Search,
   Smile,
   Tags,
@@ -103,6 +104,13 @@ export function useDocumentActionItems(): MenuItem[] {
       label: t("publishToWeb"),
       icon: <Globe size={ICON_SIZE} aria-hidden />,
       onSelect: () => open("publish"),
+    },
+    {
+      id: "presentation",
+      label: t("presentation"),
+      icon: <Presentation size={ICON_SIZE} aria-hidden />,
+      // A free account gets the premium notice, like on the other apps.
+      onSelect: () => open(options.isPremium ? "presentation" : "premium"),
     },
     {
       id: "delete",

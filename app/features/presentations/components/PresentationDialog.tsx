@@ -1,0 +1,120 @@
+import { Copy, Presentation, WandSparkles } from "lucide-react";
+import { useEffect } from "react";
+
+import { t } from "~/core/i18n";
+import { Button, Dialog, Spinner } from "~/core/ui";
+import { copyLink } from "~/features/menu/actions";
+
+import type { WebPresentation } from "../api";
+import { usePresentationJobs } from "../jobs";
+
+type PresentationDialogProps = {
+  workspaceId: string;
+  documentId: string;
+  /** Sends the edits not saved yet before the AI reads the document. */
+  saveFirst: () => Promise<void>;
+  onClose: () => void;
+  onPremiumRequired: () => void;
+};
+
+/**
+ * The Presentation dialog of the editor (PresentationsDialog.kt, the sheet of the Mac app): the
+ * cloud AI writes a slide deck of the document and publishes it as a web page, which then lives
+ * in the documents menu. Only the deck just made is shown here, with its link.
+ */
+export function PresentationDialog({
+  workspaceId,
+  documentId,
+  saveFirst,
+  onClose,
+  onPremiumRequired,
+}: PresentationDialogProps) {
+  const job = usePresentationJobs((state) => state.jobs[documentId]);
+  const { start, cancel, clear, watch } = usePresentationJobs.getState();
+  const running = job?.kind === "running";
+
+  useEffect(() => {
+    watch(documentId, true);
+    return () => watch(documentId, false);
+  }, [watch, documentId]);
+
+  // A refusal for the account shows the premium notice in place of this dialog.
+  useEffect(() => {
+    if (job?.kind === "failed" && job.premiumRequired) {
+      clear(documentId);
+      onPremiumRequired();
+    }
+  }, [job, clear, documentId, onPremiumRequired]);
+
+  const close = () => {
+    // A finished deck stays in the menu; the dialog starts fresh next time.
+    if (!running) clear(documentId);
+    onClose();
+  };
+
+  return (
+    <Dialog
+      open
+      onClose={close}
+      title={t("presentationTitle")}
+      actions={
+        running ? (
+          <>
+            <div role="status" className="mr-auto flex items-center gap-2 text-sm">
+              <Spinner size={16} />
+              {job.stage}
+            </div>
+            <Button variant="secondary" onClick={() => cancel(documentId)}>
+              {t("cancel")}
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button
+              variant="ghost"
+              className="mr-auto"
+              onClick={() => start({ workspaceId, documentId, saveFirst })}
+            >
+              <WandSparkles size={16} aria-hidden />
+              {t("presentationCreate")}
+            </Button>
+            <Button onClick={close}>{t("presentationDone")}</Button>
+          </>
+        )
+      }
+    >
+      <div className="flex flex-col gap-4 text-sm">
+        <p className="text-text-light">{t("presentationExplanation")}</p>
+        {job?.kind === "done" && <CreatedPresentation presentation={job.presentation} />}
+        {job?.kind === "failed" && !job.premiumRequired && (
+          <p role="alert" className="text-error">
+            {job.message}
+          </p>
+        )}
+      </div>
+    </Dialog>
+  );
+}
+
+/** The deck just published: its title and link open it in a new tab, and the link can be copied. */
+function CreatedPresentation({ presentation }: { presentation: WebPresentation }) {
+  return (
+    <div className="flex items-center gap-3 rounded-lg border border-card-border px-3 py-2">
+      <Presentation size={20} aria-hidden className="shrink-0" />
+      <a
+        href={presentation.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={t("presentationOpen")}
+        className="flex min-w-0 flex-1 flex-col"
+      >
+        <span className="truncate">{presentation.title.trim() || t("untitled")}</span>
+        <span className="truncate text-text-lighter">{presentation.url}</span>
+      </a>
+      <Button variant="ghost" onClick={() => copyLink(presentation.url)}>
+        <Copy size={14} aria-hidden />
+        {t("presentationCopyLink")}
+      </Button>
+    </div>
+  );
+}

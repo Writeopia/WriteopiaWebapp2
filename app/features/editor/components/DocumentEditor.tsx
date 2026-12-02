@@ -175,6 +175,8 @@ export function DocumentEditor({ document, navigation }: DocumentEditorProps) {
 
       askAi: () => askAi.current(),
 
+      saveNow: flush,
+
       focusCanvas: () => {
         const canvas = containerRef.current?.querySelector<HTMLElement>("[data-editor-canvas]");
         if (!canvas) return;
@@ -183,7 +185,7 @@ export function DocumentEditor({ document, navigation }: DocumentEditorProps) {
         canvas.focus({ preventScroll: true });
       },
     }),
-    [store, workspace.id, document.parentId, navigate, queryClient],
+    [store, workspace.id, document.parentId, navigate, queryClient, flush],
   );
 
   return (

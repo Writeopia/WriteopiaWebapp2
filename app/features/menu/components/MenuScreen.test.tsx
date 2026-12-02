@@ -2,13 +2,13 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { useParams } from "react-router";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { relativeTime } from "~/core/i18n";
 import { ROOT_FOLDER_ID } from "~/core/models";
 import { readPreference } from "~/core/storage";
 
-import { aDocument, aFolder, aStep, WORKSPACE_ID } from "../../../../test/fixtures";
+import { aDocument, aFolder, aPresentation, aStep, WORKSPACE_ID } from "../../../../test/fixtures";
 import { apiUrl } from "../../../../test/msw/handlers";
 import { menuBackend } from "../../../../test/msw/menuBackend";
 import { server } from "../../../../test/msw/server";
@@ -601,6 +601,104 @@ describe("MenuScreen, the favorites", () => {
     renderAppRoute(FavoritesScreen, { path: appPaths.favorites });
 
     expect(await screen.findByText("No favorite documents yet.")).toBeInTheDocument();
+  });
+});
+
+describe("MenuScreen, presentations", () => {
+  const deck = aPresentation({ id: "deck", title: "Trip deck", updatedAt: 250 });
+  const elsewhere = aPresentation({ id: "other", title: "Work deck", folderId: "work" });
+
+  it("lists the presentations of the folder among the documents, opening their page", async () => {
+    menuBackend({
+      folders: [work],
+      documents: [groceries, trip],
+      presentations: [deck, elsewhere],
+    });
+    renderFolder();
+
+    await screen.findByRole("heading", { name: "Trip deck" });
+    expect(cardTitles()).toEqual(["Work", "Groceries", "Trip deck", "Trip"]);
+    const link = within(card("Trip deck")).getByRole("link");
+    expect(link).toHaveAttribute("href", deck.url);
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(within(card("Trip deck")).getByText(/Presentation/)).toBeInTheDocument();
+  });
+
+  it("keeps the folders and documents when the presentations can't be read", async () => {
+    menuBackend({ documents: [groceries] });
+    server.use(
+      http.get(apiUrl("/docs/workspace/:ws/web-presentations"), () =>
+        HttpResponse.json({ error: "Forbidden" }, { status: 403 }),
+      ),
+    );
+    renderFolder();
+
+    expect(await screen.findByRole("heading", { name: "Groceries" })).toBeInTheDocument();
+  });
+
+  it("marks a presentation as a favorite", async () => {
+    const backend = menuBackend({ documents: [groceries], presentations: [deck] });
+    renderFolder();
+
+    await chooseAction("Trip deck", "Favorite");
+
+    expect(within(card("Trip deck")).getByRole("img", { name: "Favorite" })).toBeInTheDocument();
+    await waitFor(() => expect(backend.state.presentations[0]?.favorite).toBe(true));
+    expect(backend.changes()).toContain("PUT /web-presentation/deck");
+  });
+
+  it("lists the favorite presentations with the favorite documents", async () => {
+    menuBackend({
+      documents: [groceries, trip],
+      favorites: ["groceries"],
+      presentations: [{ ...deck, favorite: true }, elsewhere],
+    });
+    renderAppRoute(FavoritesScreen, { path: appPaths.favorites });
+
+    await screen.findByRole("heading", { name: "Trip deck" });
+    expect(cardTitles().sort()).toEqual(["Groceries", "Trip deck"]);
+  });
+
+  it("moves a presentation to a folder with the dialog", async () => {
+    const backend = menuBackend({ folders: [work], presentations: [deck] });
+    renderFolder();
+
+    await chooseAction("Trip deck", "Move to...");
+    const dialog = screen.getByRole("dialog", { name: "Move to..." });
+    await userEvent.click(await within(dialog).findByRole("button", { name: "Work" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Move here" }));
+
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Trip deck" })).toBeNull());
+    await waitFor(() => expect(backend.state.presentations[0]?.folderId).toBe("work"));
+    // The backend does not count presentations in a folder's items.
+    expect(backend.state.folders[0]?.itemCount ?? 0).toBe(0);
+  });
+
+  it("unpublishes a presentation after confirming", async () => {
+    const backend = menuBackend({ documents: [groceries], presentations: [deck] });
+    renderFolder();
+
+    await chooseAction("Trip deck", "Unpublish");
+    const dialog = screen.getByRole("dialog", { name: "Unpublish “Trip deck”?" });
+    expect(
+      within(dialog).getByText("The link of the presentation stops working for everyone."),
+    ).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Unpublish" }));
+
+    await waitFor(() => expect(cardTitles()).toEqual(["Groceries"]));
+    expect(backend.state.presentations).toEqual([]);
+  });
+
+  it("copies the link of a presentation", async () => {
+    menuBackend({ presentations: [deck] });
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    renderFolder();
+
+    await chooseAction("Trip deck", "Copy link");
+
+    expect(writeText).toHaveBeenCalledWith(deck.url);
+    expect(await screen.findByText("Link copied")).toBeInTheDocument();
   });
 });
 

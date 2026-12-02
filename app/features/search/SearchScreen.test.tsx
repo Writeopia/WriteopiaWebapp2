@@ -40,7 +40,6 @@ function searchBackend() {
           },
           aDocument({ id: "lists", title: "Lists" }),
         ],
-        presentations: [{ id: "deck", documentId: "trip", title: "Lisbon deck", createdAt: 1 }],
       });
     }),
   );
@@ -62,7 +61,7 @@ describe("the search screen", () => {
     );
   });
 
-  it("finds documents and presentations, with the matching words marked", async () => {
+  it("finds documents, with the matching words marked", async () => {
     menuBackend();
     const queries = searchBackend();
     renderSearch();
@@ -71,12 +70,10 @@ describe("the search screen", () => {
 
     const list = await screen.findByRole("listbox", { name: "Results" });
     const options = await within(list).findAllByRole("option");
-    expect(options).toHaveLength(3);
+    expect(options).toHaveLength(2);
     expect(options[0]).toHaveTextContent("Trip to Lisbon");
     expect(options[0]).toHaveTextContent("Pack the lisbon guide");
     expect(within(options[0]!).getAllByText(/lisbon/i, { selector: "mark" })).toHaveLength(2);
-    expect(options[2]).toHaveTextContent("Lisbon deck");
-    expect(options[2]).toHaveTextContent("Presentation");
     // Typing is debounced: one request for the whole word.
     expect(queries).toEqual(["lisbon"]);
   });
@@ -94,10 +91,9 @@ describe("the search screen", () => {
     await userEvent.keyboard("{ArrowDown}");
     expect(screen.getAllByRole("option")[1]).toHaveAttribute("aria-selected", "true");
     expect(field).toHaveAttribute("aria-activedescendant", screen.getAllByRole("option")[1]!.id);
-    await userEvent.keyboard("{ArrowUp}{ArrowUp}");
-    expect(screen.getAllByRole("option")[2]).toHaveAttribute("aria-selected", "true");
+    await userEvent.keyboard("{ArrowUp}");
+    expect(screen.getAllByRole("option")[0]).toHaveAttribute("aria-selected", "true");
 
-    // A presentation opens over the document it was made from.
     await userEvent.keyboard("{Enter}");
     expect(await screen.findByText(`at ${appPaths.document("trip")}`)).toBeInTheDocument();
   });
@@ -106,7 +102,7 @@ describe("the search screen", () => {
     menuBackend();
     server.use(
       http.get(apiUrl("/docs/workspace/:ws/document/search"), () =>
-        HttpResponse.json({ documents: [], presentations: [] }),
+        HttpResponse.json({ documents: [] }),
       ),
     );
     renderSearch();

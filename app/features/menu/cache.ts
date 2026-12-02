@@ -1,6 +1,6 @@
 import type { Document, Folder, FolderContents } from "~/core/models";
 
-import { entryParentId, type MenuEntry } from "./model";
+import { entryParentId, type MenuEntry, reparentEntry } from "./model";
 
 /**
  * Changes to the cached lists of the menu, applied before the backend answers. Every cached
@@ -111,7 +111,7 @@ export function moveEntries(
   const moving = entries.filter((entry) => entryParentId(entry) !== targetId);
   if (moving.length === 0) return contents;
 
-  const moved = moving.map((entry) => reparent(entry, targetId));
+  const moved = moving.map((entry) => reparentEntry(entry, targetId));
   const ids = new Set(moving.map((entry) => entry.id));
   const here = scope.kind === "folder";
   const isTarget = here && scope.folderId === targetId;
@@ -139,21 +139,19 @@ export function moveEntries(
   return { ...contents, folders, documents };
 }
 
-function reparent(entry: MenuEntry, parentId: string): MenuEntry {
-  return entry.kind === "folder"
-    ? { ...entry, folder: { ...entry.folder, parentId } }
-    : { ...entry, document: { ...entry.document, parentId } };
-}
-
 function belongsIn(scope: CacheScope, parentId: string | null): boolean {
   if (scope.kind === "folder") return scope.folderId === parentId;
   return scope.kind === "workspace";
 }
 
-/** Adds [change] to the item count of each folder, once per entry it is the parent of. */
+/**
+ * Adds [change] to the item count of each folder, once per entry it is the parent of. The
+ * backend counts folders and documents only, so presentations change no count.
+ */
 function countItems(folders: Folder[], entries: readonly MenuEntry[], change: number): Folder[] {
   const changes = new Map<string, number>();
   for (const entry of entries) {
+    if (entry.kind === "presentation") continue;
     const parentId = entryParentId(entry);
     if (parentId !== null) changes.set(parentId, (changes.get(parentId) ?? 0) + change);
   }

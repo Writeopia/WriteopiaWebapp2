@@ -19,6 +19,8 @@ import {
 } from "~/core/models";
 import { RANK_FIRST } from "~/core/rank/rank";
 import { showToast } from "~/core/ui";
+import type { WebPresentation } from "~/features/presentations/api";
+import * as presentationsApi from "~/features/presentations/api";
 import { useWorkspace } from "~/features/workspaces/WorkspaceContext";
 
 import * as menuApi from "./api";
@@ -31,7 +33,7 @@ import {
   patchFolder,
   removeEntries,
 } from "./cache";
-import { entryParentId, entryTitle, type MenuEntry } from "./model";
+import { entryParentId, entryTitle, type MenuEntry, reparentEntry } from "./model";
 
 /**
  * What the menu reads from the backend and how it changes it. The backend is the source of
@@ -48,6 +50,8 @@ export const menuKeys = {
   favorites: (workspaceId: string) => ["menu", workspaceId, "contents", "favorites"] as const,
   workspace: (workspaceId: string) => ["menu", workspaceId, "contents", "workspace"] as const,
   path: (workspaceId: string, folderId: string) => ["menu", workspaceId, "path", folderId] as const,
+  /** Every presentation of the workspace: each view takes the ones it lists. */
+  presentations: (workspaceId: string) => ["menu", workspaceId, "presentations"] as const,
 };
 
 function scopeOf(key: QueryKey): CacheScope | null {
@@ -64,6 +68,19 @@ export function folderContentsQuery(workspaceId: string, folderId: string) {
     queryKey: menuKeys.folder(workspaceId, folderId),
     queryFn: ({ signal }) => menuApi.getFolderContents(workspaceId, folderId, signal),
     staleTime: 0,
+  });
+}
+
+/**
+ * The presentations of the workspace published as web pages. Only a premium user has them; a
+ * failure leaves the menu with its folders and documents, without presentations.
+ */
+export function presentationsQuery(workspaceId: string) {
+  return queryOptions({
+    queryKey: menuKeys.presentations(workspaceId),
+    queryFn: ({ signal }) => presentationsApi.getPresentations(workspaceId, signal),
+    staleTime: 0,
+    retry: (count, error) => !(error instanceof ApiError && error.status < 500) && count < 2,
   });
 }
 
@@ -154,14 +171,17 @@ export function workspaceDocumentsQuery(workspaceId: string) {
   });
 }
 
-type Snapshot = [QueryKey, FolderContents | undefined][];
+type Snapshot = {
+  contents: [QueryKey, FolderContents | undefined][];
+  presentations: WebPresentation[] | undefined;
+};
 
 /** Applies a change to every cached list of the workspace; answers what they were before. */
 function updateCachedContents(
   queryClient: QueryClient,
   workspaceId: string,
   update: (scope: CacheScope, contents: FolderContents) => FolderContents,
-): Snapshot {
+): Snapshot["contents"] {
   const snapshot = queryClient.getQueriesData<FolderContents>({
     queryKey: menuKeys.contents(workspaceId),
   });
@@ -177,6 +197,11 @@ type OptimisticOptions<Variables, Result> = {
   request: (workspaceId: string, variables: Variables) => Promise<Result>;
   /** The change, as each cached list should show it before the backend answers. */
   apply?: (scope: CacheScope, contents: FolderContents, variables: Variables) => FolderContents;
+  /** The change, as the cached presentations should show it before the backend answers. */
+  applyPresentations?: (
+    presentations: WebPresentation[],
+    variables: Variables,
+  ) => WebPresentation[];
   /** The change that needs the answer of the backend: a new folder, the copies. */
   applyResult?: (scope: CacheScope, contents: FolderContents, result: Result) => FolderContents;
   /** What to tell the user when the backend refuses. */
@@ -188,18 +213,25 @@ function useOptimisticMutation<Variables, Result = void>(
 ) {
   const queryClient = useQueryClient();
   const workspaceId = useWorkspace().workspace.id;
-  const { request, apply, applyResult, failure } = options;
+  const { request, apply, applyPresentations, applyResult, failure } = options;
 
   return useMutation({
     mutationFn: (variables: Variables) => request(workspaceId, variables),
     onMutate: async (variables): Promise<Snapshot> => {
-      if (!apply) return [];
+      const presentationsKey = menuKeys.presentations(workspaceId);
+      const presentations = queryClient.getQueryData<WebPresentation[]>(presentationsKey);
+      if (applyPresentations && presentations) {
+        await queryClient.cancelQueries({ queryKey: presentationsKey });
+        queryClient.setQueryData(presentationsKey, applyPresentations(presentations, variables));
+      }
+      if (!apply) return { contents: [], presentations };
 
       // An answer on its way would write the old lists over the change.
       await queryClient.cancelQueries({ queryKey: menuKeys.contents(workspaceId) });
-      return updateCachedContents(queryClient, workspaceId, (scope, contents) =>
-        apply(scope, contents, variables),
+      const contents = updateCachedContents(queryClient, workspaceId, (scope, cached) =>
+        apply(scope, cached, variables),
       );
+      return { contents, presentations };
     },
     onSuccess: (result) => {
       if (!applyResult) return;
@@ -208,7 +240,11 @@ function useOptimisticMutation<Variables, Result = void>(
       );
     },
     onError: (error, _variables, snapshot) => {
-      for (const [key, contents] of snapshot ?? []) queryClient.setQueryData(key, contents);
+      for (const [key, contents] of snapshot?.contents ?? [])
+        queryClient.setQueryData(key, contents);
+      if (applyPresentations && snapshot?.presentations) {
+        queryClient.setQueryData(menuKeys.presentations(workspaceId), snapshot.presentations);
+      }
 
       const forbidden = error instanceof ApiError && error.isForbidden;
       showToast(t(forbidden ? "premiumFeatureMessage" : failure), { kind: "error" });
@@ -309,13 +345,23 @@ export function useMenuMutations() {
       { entries, favorite }: { entries: MenuEntry[]; favorite: boolean },
     ) => {
       await Promise.all(
-        entries.map((entry) =>
-          entry.kind === "folder"
-            ? menuApi.updateFolder(workspaceId, entry.id, { favorite })
-            : menuApi.favoriteDocument(workspaceId, entry.id, favorite),
-        ),
+        entries.map((entry) => {
+          switch (entry.kind) {
+            case "folder":
+              return menuApi.updateFolder(workspaceId, entry.id, { favorite });
+            case "document":
+              return menuApi.favoriteDocument(workspaceId, entry.id, favorite);
+            case "presentation":
+              return presentationsApi.updatePresentation(workspaceId, entry.id, { favorite });
+          }
+        }),
       );
     },
+    applyPresentations: (presentations, { entries, favorite }) =>
+      patchPresentations(presentations, entries, (presentation) => ({
+        ...presentation,
+        favorite,
+      })),
     apply: (scope, contents, { entries, favorite }) => {
       let next = contents;
       for (const entry of entries) {
@@ -341,13 +387,22 @@ export function useMenuMutations() {
     request: async (workspaceId, entries: MenuEntry[]) => {
       const documentIds = entries.filter((entry) => entry.kind === "document").map((e) => e.id);
       const folderIds = entries.filter((entry) => entry.kind === "folder").map((e) => e.id);
+      // A presentation is not deleted but unpublished: its link stops working.
+      const presentationIds = entries
+        .filter((entry) => entry.kind === "presentation")
+        .map((e) => e.id);
 
       await Promise.all([
         ...folderIds.map((folderId) => menuApi.deleteFolder(workspaceId, folderId)),
         documentIds.length > 0 ? menuApi.deleteDocuments(workspaceId, documentIds) : null,
+        ...presentationIds.map((id) => presentationsApi.unpublishPresentation(workspaceId, id)),
       ]);
     },
     apply: (_scope, contents, entries) => removeEntries(contents, entries),
+    applyPresentations: (presentations, entries) => {
+      const ids = new Set(entries.map((entry) => entry.id));
+      return presentations.filter((presentation) => !ids.has(presentation.id));
+    },
     failure: "deleteFailed",
   });
 
@@ -359,13 +414,25 @@ export function useMenuMutations() {
       await Promise.all(
         entries
           .filter((entry) => entryParentId(entry) !== targetId && entry.id !== targetId)
-          .map((entry) =>
-            entry.kind === "folder"
-              ? menuApi.moveFolder(workspaceId, entry.id, targetId)
-              : menuApi.moveDocument(workspaceId, entry.id, targetId),
-          ),
+          .map((entry) => {
+            switch (entry.kind) {
+              case "folder":
+                return menuApi.moveFolder(workspaceId, entry.id, targetId);
+              case "document":
+                return menuApi.moveDocument(workspaceId, entry.id, targetId);
+              case "presentation":
+                return presentationsApi.updatePresentation(workspaceId, entry.id, {
+                  folderId: targetId,
+                });
+            }
+          }),
       );
     },
+    applyPresentations: (presentations, { entries, targetId }) =>
+      patchPresentations(presentations, entries, (presentation) => ({
+        ...presentation,
+        folderId: targetId,
+      })),
     apply: (scope, contents, { entries, targetId }) =>
       moveEntries(
         scope,
@@ -410,10 +477,7 @@ export function useMenuMutations() {
     const byOrigin = new Map<string, MenuEntry[]>();
     for (const entry of moved) {
       const origin = entryParentId(entry) ?? ROOT_FOLDER_ID;
-      const now: MenuEntry =
-        entry.kind === "folder"
-          ? { ...entry, folder: { ...entry.folder, parentId: fromId } }
-          : { ...entry, document: { ...entry.document, parentId: fromId } };
+      const now = reparentEntry(entry, fromId);
       byOrigin.set(origin, [...(byOrigin.get(origin) ?? []), now]);
     }
 
@@ -433,6 +497,19 @@ export function useMenuMutations() {
     move,
     isMoving: moveMutation.isPending,
   };
+}
+
+/** Changes the cached presentations that are among [entries]. */
+function patchPresentations(
+  presentations: WebPresentation[],
+  entries: readonly MenuEntry[],
+  patch: (presentation: WebPresentation) => WebPresentation,
+): WebPresentation[] {
+  const ids = new Set(entries.filter((e) => e.kind === "presentation").map((e) => e.id));
+  if (ids.size === 0) return presentations;
+  return presentations.map((presentation) =>
+    ids.has(presentation.id) ? patch(presentation) : presentation,
+  );
 }
 
 /** The title of an entry as the user reads it: a document without one is "Untitled". */

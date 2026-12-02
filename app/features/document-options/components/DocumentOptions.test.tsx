@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { type ComponentProps } from "react";
@@ -12,6 +12,7 @@ import DocumentRoute from "~/routes/app/document";
 import {
   aDocument,
   aFolder,
+  aPresentation,
   aStep,
   aUser,
   aWorkspace,
@@ -626,6 +627,118 @@ describe("publishing", () => {
     await openAction("Publish to web");
 
     expect(await screen.findByRole("dialog", { name: "Premium feature" })).toBeInTheDocument();
+  });
+});
+
+describe("presentations", () => {
+  const GENERATE = apiUrl("/docs/workspace/:ws/document/:id/web-presentations/generate");
+  const deck = aPresentation({ id: "deck", documentId: "trip", title: "Trip deck" });
+
+  it("saves the edits, has the AI make one, and shows its link", async () => {
+    const menu = backend();
+    const order: string[] = [];
+    server.use(
+      http.post(apiUrl("/docs/workspace/:ws/document/:id/steps/sync"), () => {
+        order.push("sync");
+        return HttpResponse.json({ serverTimestamp: Date.now(), updatedSteps: [], deletedIds: [] });
+      }),
+      http.post(GENERATE, ({ params }) => {
+        order.push(`generate ${String(params.id)}`);
+        menu.state.presentations.push(deck);
+        return HttpResponse.json(
+          { id: "job-1", documentId: "trip", status: "done", presentation: deck },
+          { status: 202 },
+        );
+      }),
+    );
+    renderTrip();
+    const title = await screen.findByRole("textbox", { name: "Title" });
+    await userEvent.type(title, " to Lisbon");
+    await openAction("Presentation");
+    const dialog = await screen.findByRole("dialog", { name: "Presentation" });
+
+    await userEvent.click(within(dialog).getByRole("button", { name: "Create presentation" }));
+
+    const link = await within(dialog).findByRole("link", { name: "Open presentation" });
+    expect(link).toHaveAttribute("href", deck.url);
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(within(dialog).getByText("Trip deck")).toBeInTheDocument();
+    // What was typed reaches the backend before the AI reads the document.
+    expect(order.at(-1)).toBe("generate trip");
+    expect(order).toContain("sync");
+  });
+
+  it("says why the backend refused", async () => {
+    backend();
+    server.use(
+      http.post(GENERATE, () =>
+        HttpResponse.json({ error: "You made 10 presentations today." }, { status: 429 }),
+      ),
+    );
+    renderTrip();
+    await openAction("Presentation");
+    const dialog = await screen.findByRole("dialog", { name: "Presentation" });
+
+    await userEvent.click(within(dialog).getByRole("button", { name: "Create presentation" }));
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "You made 10 presentations today.",
+    );
+    expect(within(dialog).getByRole("button", { name: "Create presentation" })).toBeEnabled();
+  });
+
+  it("is for premium users", async () => {
+    backend();
+    server.use(http.get(apiUrl("/docs/workspace/:ws/document/:id"), () => HttpResponse.json(trip)));
+    renderTrip("FREE");
+    await openAction("Presentation");
+
+    expect(await screen.findByRole("dialog", { name: "Premium feature" })).toBeInTheDocument();
+  });
+
+  it("shows the premium dialog when the backend refuses the account", async () => {
+    backend();
+    server.use(http.post(GENERATE, () => new HttpResponse(null, { status: 403 })));
+    renderTrip();
+    await openAction("Presentation");
+    const dialog = await screen.findByRole("dialog", { name: "Presentation" });
+
+    await userEvent.click(within(dialog).getByRole("button", { name: "Create presentation" }));
+
+    expect(await screen.findByRole("dialog", { name: "Premium feature" })).toBeInTheDocument();
+  });
+
+  it("tells with a toast when it is done after the dialog was closed", async () => {
+    backend();
+    let answer: (() => void) | null = null;
+    server.use(
+      http.post(
+        GENERATE,
+        () =>
+          new Promise<Response>((resolve) => {
+            answer = () =>
+              resolve(
+                HttpResponse.json(
+                  { id: "job-1", documentId: "trip", status: "done", presentation: deck },
+                  { status: 202 },
+                ),
+              );
+          }),
+      ),
+    );
+    renderTrip();
+    await openAction("Presentation");
+    const dialog = await screen.findByRole("dialog", { name: "Presentation" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Create presentation" }));
+    expect(await within(dialog).findByText("Working…")).toBeInTheDocument();
+
+    // What Escape does in a browser; jsdom's <dialog> does not.
+    fireEvent(dialog, new Event("cancel", { cancelable: true }));
+    expect(screen.queryByRole("dialog", { name: "Presentation" })).not.toBeInTheDocument();
+    await waitFor(() => expect(answer).not.toBeNull());
+    answer!();
+
+    expect(await screen.findByText("“Trip deck” is published")).toBeInTheDocument();
   });
 });
 
