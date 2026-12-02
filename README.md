@@ -69,3 +69,4 @@ Merging to `main` runs `.github/workflows/main-merge.yml`: it checks and builds 
 the repository variable `GCS_BUCKET` is set, syncs `build/client` to that Google Cloud Storage
 bucket. See [docs/plan/01-foundation.md](docs/plan/01-foundation.md) for the infrastructure the
 deploy needs.
+
