@@ -4,16 +4,18 @@ import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
 import { ROOT_FOLDER_ID } from "~/core/models";
+import { queryClient } from "~/core/query/queryClient";
 import { MenuScreen } from "~/features/menu/components/MenuScreen";
 import { appPaths } from "~/features/menu/paths";
+import { menuKeys } from "~/features/menu/queries";
 
-import { aPresentation } from "../../../../test/fixtures";
+import { aPresentation, WORKSPACE_ID } from "../../../../test/fixtures";
 import { apiUrl } from "../../../../test/msw/handlers";
 import { menuBackend } from "../../../../test/msw/menuBackend";
 import { server } from "../../../../test/msw/server";
 import { renderAppRoute } from "../../../../test/render";
 import type { Slide } from "../api";
-import { slideChangeKey, usePresentationJobs } from "../jobs";
+import { presentationContentKey, slideChangeKey, usePresentationJobs } from "../jobs";
 
 const deck = aPresentation({ id: "deck", title: "Trip deck" });
 
@@ -159,7 +161,7 @@ describe("editing a presentation", () => {
     expect(sent.content).toEqual([]);
   });
 
-  it("says when the AI could not change the slides", async () => {
+  it("says when the AI could not change the slides, and keeps the changes to try again", async () => {
     backend();
     server.use(
       http.post(SLIDES, () =>
@@ -177,6 +179,37 @@ describe("editing a presentation", () => {
         "The slides of “Trip deck” could not be changed: The presentation is already being changed.",
       ),
     ).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+    await waitFor(() => expect(screen.queryByText("Loading the texts…")).not.toBeInTheDocument());
+    const again = screen.getByRole("dialog", { name: "Edit presentation" });
+    expect(within(again).getByRole("alert")).toHaveTextContent(
+      "Your last changes could not be made: The presentation is already being changed.",
+    );
+    // Slide 1 is still removed, so Update sends the change again.
+    expect(within(again).getByRole("textbox", { name: "Point 1" })).toHaveValue("Trams");
+    expect(within(again).queryByRole("textbox", { name: "Title" })).not.toBeInTheDocument();
+    expect(within(again).getByRole("button", { name: "Update" })).toBeEnabled();
+  });
+
+  it("keeps the edits when the menu or another presentation is refreshed", async () => {
+    backend();
+    const dialog = await openEditor();
+    await userEvent.type(await within(dialog).findByRole("textbox", { name: "Title" }), "!");
+
+    // What a change in the menu and the end of another presentation's job refresh.
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: menuKeys.all(WORKSPACE_ID) });
+      await queryClient.invalidateQueries({
+        queryKey: presentationContentKey(WORKSPACE_ID, "other"),
+      });
+    });
+
+    expect(
+      within(screen.getByRole("dialog", { name: "Edit presentation" })).getByRole("textbox", {
+        name: "Title",
+      }),
+    ).toHaveValue("Lisbon!");
   });
 
   it("waits while the AI is changing its slides", async () => {

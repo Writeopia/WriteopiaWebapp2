@@ -184,8 +184,13 @@ export function useEntryActions(): (entry: MenuEntry, withCreate?: boolean) => M
   };
 }
 
-/** Copies the public link of a presentation and says how it went. */
+/** Copies a public link and says how it went. */
 export function copyLink(url: string): void {
+  // Missing outside secure contexts (plain http) and in some embedded browsers.
+  if (!(navigator as Partial<Navigator>).clipboard) {
+    showToast(t("publishCopyFailed"), { kind: "error" });
+    return;
+  }
   navigator.clipboard
     .writeText(url)
     .then(() => showToast(t("publishLinkCopied"), { kind: "success" }))

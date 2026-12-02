@@ -152,7 +152,9 @@ function DeleteDialog({ entries, onClose }: { entries: MenuEntry[]; onClose: () 
           ? t(onlyPresentations ? "unpublishItemTitle" : "deleteItemTitle", {
               title: displayTitle(entries[0]!),
             })
-          : t("deleteItemsTitle", { count: entries.length })
+          : t(onlyPresentations ? "unpublishItemsTitle" : "deleteItemsTitle", {
+              count: entries.length,
+            })
       }
       actions={
         <>

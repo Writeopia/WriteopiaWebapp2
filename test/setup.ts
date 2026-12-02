@@ -31,7 +31,10 @@ afterEach(() => {
   useMenuPreferences.getState().reload();
   useShellStore.getState().reload();
   useDrawingDialog.getState().close();
-  usePresentationJobs.setState({ jobs: {}, watched: new Set() });
+  // A job still following its backend would go on reading into the next test.
+  const { jobs, cancel } = usePresentationJobs.getState();
+  Object.keys(jobs).forEach(cancel);
+  usePresentationJobs.setState({ jobs: {}, watched: new Set(), drafts: {} });
 });
 
 afterAll(() => server.close());

@@ -59,7 +59,7 @@ const actions: EditorActions = {
   openDocument: noop,
   askAi: noop,
   focusCanvas: noop,
-  saveNow: () => Promise.resolve(),
+  saveNow: () => Promise.resolve(true),
 };
 
 /** The blocks of a document and the drawing dialog, over an editor store, like the editor. */

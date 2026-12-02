@@ -12,7 +12,6 @@ import {
 
 import { t } from "~/core/i18n";
 import { Button, cn, Dialog, Spinner } from "~/core/ui";
-import { menuKeys } from "~/features/menu/queries";
 import { useWorkspace } from "~/features/workspaces/WorkspaceContext";
 
 import {
@@ -32,9 +31,8 @@ import {
   MAX_INSTRUCTION_LENGTH,
   MAX_SLIDES,
   toContent,
-  toEdited,
 } from "../edit";
-import { slideChangeKey, usePresentationJobs } from "../jobs";
+import { presentationContentKey, slideChangeKey, usePresentationJobs } from "../jobs";
 
 type PresentationEditDialogProps = {
   presentation: WebPresentation;
@@ -55,7 +53,7 @@ export function PresentationEditDialog({ presentation, onClose }: PresentationEd
 
   // Read once the AI is done with the page; a change of the slides reads it again when it ends.
   const content = useQuery({
-    queryKey: [...menuKeys.all(workspace.id), "presentationContent", presentation.id],
+    queryKey: presentationContentKey(workspace.id, presentation.id),
     queryFn: ({ signal }) => getPresentationContent(workspace.id, presentation.id, signal),
     enabled: !aiWorking,
     staleTime: Infinity,
@@ -127,7 +125,16 @@ type SlidesEditorProps = {
 function SlidesEditor({ presentation, title, slides, onClose }: SlidesEditorProps) {
   const { workspace } = useWorkspace();
   const startSlideChange = usePresentationJobs((state) => state.startSlideChange);
-  const [state, dispatch] = useReducer(editReducer, slides, initialEditState);
+  // A change of the slides that failed comes back as it was sent, with why it failed.
+  const [draft] = useState(() => usePresentationJobs.getState().drafts[presentation.id] ?? null);
+  const [state, dispatch] = useReducer(editReducer, slides, (loaded) => {
+    const fresh = initialEditState(loaded);
+    return draft ? { ...draft.state, original: fresh.original, addingAfter: null } : fresh;
+  });
+  // Taken once shown; read above without removing it, so a second render still finds it.
+  useEffect(() => {
+    if (draft) usePresentationJobs.getState().takeDraft(presentation.id);
+  }, [draft, presentation.id]);
   const [askDiscard, setAskDiscard] = useState(false);
 
   const changed = hasChanges(state);
@@ -144,12 +151,7 @@ function SlidesEditor({ presentation, title, slides, onClose }: SlidesEditorProp
   const update = () => {
     if (!changed || updating) return;
     if (slidesChanged) {
-      startSlideChange({
-        workspaceId: workspace.id,
-        presentationId: presentation.id,
-        title: presentation.title,
-        slides: toEdited(state.slides),
-      });
+      startSlideChange({ workspaceId: workspace.id, presentation, draft: state });
       onClose();
       return;
     }
@@ -207,6 +209,11 @@ function SlidesEditor({ presentation, title, slides, onClose }: SlidesEditorProp
                 <ExternalLink size={14} aria-hidden />
                 {t("open")}
               </a>
+            </p>
+          )}
+          {draft && !updateTexts.isSuccess && (
+            <p role="alert" className="text-sm text-error">
+              {t("presentationEditDraftFailed", { reason: draft.error })}
             </p>
           )}
           {updateTexts.isError && (

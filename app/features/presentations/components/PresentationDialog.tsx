@@ -11,8 +11,8 @@ import { usePresentationJobs } from "../jobs";
 type PresentationDialogProps = {
   workspaceId: string;
   documentId: string;
-  /** Sends the edits not saved yet before the AI reads the document. */
-  saveFirst: () => Promise<void>;
+  /** Sends the edits not saved yet before the AI reads the document; false when it failed. */
+  saveFirst: () => Promise<boolean>;
   onClose: () => void;
   onPremiumRequired: () => void;
 };

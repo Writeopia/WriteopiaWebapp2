@@ -636,6 +636,54 @@ describe("MenuScreen, presentations", () => {
     expect(await screen.findByRole("heading", { name: "Groceries" })).toBeInTheDocument();
   });
 
+  it("says when the presentations could not be read, and reads them again", async () => {
+    let fail = true;
+    menuBackend({ documents: [groceries], presentations: [deck] });
+    server.use(
+      http.get(apiUrl("/docs/workspace/:ws/web-presentations"), () =>
+        fail
+          ? HttpResponse.json({ error: "Bad request" }, { status: 400 })
+          : HttpResponse.json({ presentations: [deck] }),
+      ),
+    );
+    renderFolder();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The presentations could not be loaded.",
+    );
+    expect(screen.getByRole("heading", { name: "Groceries" })).toBeInTheDocument();
+
+    fail = false;
+    await userEvent.click(within(screen.getByRole("alert")).getByRole("button", { name: "Retry" }));
+
+    expect(await screen.findByRole("heading", { name: "Trip deck" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("unpublishes several presentations, saying so in the title", async () => {
+    const backend = menuBackend({ presentations: [deck, { ...elsewhere, folderId: "root" }] });
+    renderFolder();
+    await screen.findByRole("heading", { name: "Trip deck" });
+
+    await userEvent.click(screen.getByRole("checkbox", { name: "Select Trip deck" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Select Work deck" }));
+    await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+
+    const dialog = screen.getByRole("dialog", { name: "Unpublish 2 presentations?" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Unpublish" }));
+    await waitFor(() => expect(backend.state.presentations).toEqual([]));
+  });
+
+  it("says the link can't be copied when the browser has no clipboard", async () => {
+    menuBackend({ presentations: [deck] });
+    Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
+    renderFolder();
+
+    await chooseAction("Trip deck", "Copy link");
+
+    expect(await screen.findByText("The link could not be copied.")).toBeInTheDocument();
+  });
+
   it("marks a presentation as a favorite", async () => {
     const backend = menuBackend({ documents: [groceries], presentations: [deck] });
     renderFolder();

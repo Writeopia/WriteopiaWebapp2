@@ -162,6 +162,60 @@ describe("StepSync", () => {
     expect(requests[1]!.changes[0]!.storyStep.text).toBe("abc");
   });
 
+  it("saves all: waits for what was edited while a request was out", async () => {
+    let release: () => void = () => undefined;
+    const { sync, requests } = setup(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve({ serverTimestamp: 1_000, updatedSteps: [], deletedIds: [] });
+        }),
+    );
+    sync.update([title, { ...line, text: "ab" }]);
+    let saved: boolean | null = null;
+    void sync.saveAll().then((result) => (saved = result));
+    expect(requests).toHaveLength(1);
+
+    sync.update([title, { ...line, text: "abc" }]);
+    release();
+    await vi.advanceTimersByTimeAsync(0);
+    // The first request is in; the edit made meanwhile is not yet.
+    expect(saved).toBeNull();
+
+    await vi.advanceTimersByTimeAsync(500);
+    release();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(requests).toHaveLength(2);
+    expect(saved).toBe(true);
+    expect(sync.hasUnsaved()).toBe(false);
+  });
+
+  it("saves all: answers false once the sync gives up, and retries after a failure", async () => {
+    let fail = true;
+    const { sync, requests } = setup(() =>
+      fail
+        ? Promise.reject(new Error("offline"))
+        : Promise.resolve({ serverTimestamp: 1_000, updatedSteps: [], deletedIds: [] }),
+    );
+    sync.update([title, { ...line, text: "ab" }]);
+
+    const failed = sync.saveAll();
+    await vi.runAllTimersAsync();
+    expect(await failed).toBe(false);
+    expect(requests).toHaveLength(3);
+
+    fail = false;
+    const saved = sync.saveAll();
+    await vi.runAllTimersAsync();
+    expect(await saved).toBe(true);
+    expect(requests).toHaveLength(4);
+  });
+
+  it("saves all at once when nothing waits", async () => {
+    const { sync, requests } = setup();
+    expect(await sync.saveAll()).toBe(true);
+    expect(requests).toEqual([]);
+  });
+
   it("lets a step changed elsewhere replace the one here when it was not edited here", async () => {
     const remoteLine = { ...line, text: "from elsewhere" };
     let answered = false;

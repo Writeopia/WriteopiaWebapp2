@@ -3,10 +3,10 @@ import { create } from "zustand";
 import { t } from "~/core/i18n";
 import { queryClient } from "~/core/query/queryClient";
 import { showToast } from "~/core/ui";
+import { useMenuDialogs } from "~/features/menu/dialogs";
 import { menuKeys } from "~/features/menu/queries";
 
 import {
-  type EditedSlide,
   editPresentationSlides,
   type FollowOptions,
   generatePresentation,
@@ -14,6 +14,12 @@ import {
   stageText,
   type WebPresentation,
 } from "./api";
+import { type EditState, toEdited } from "./edit";
+
+/** The texts of a presentation, read by its edit screen; refreshed only by its own changes. */
+export function presentationContentKey(workspaceId: string, presentationId: string) {
+  return ["presentationContent", workspaceId, presentationId] as const;
+}
 
 /**
  * What the cloud AI is doing with presentations: making one of a document, or changing the
@@ -28,22 +34,32 @@ export type PresentationJobState =
 type StartOptions = {
   workspaceId: string;
   documentId: string;
-  /** Sends the edits not saved yet, so the AI reads the document as it is on screen. */
-  saveFirst: () => Promise<void>;
+  /**
+   * Sends the edits not saved yet, so the AI reads the document as it is on screen; false when
+   * they could not be saved, which stops the job before it starts.
+   */
+  saveFirst: () => Promise<boolean>;
 };
 
 type SlideChangeOptions = {
   workspaceId: string;
-  presentationId: string;
-  title: string;
-  slides: EditedSlide[];
+  presentation: WebPresentation;
+  /** The edit screen as "Update" sent it: kept as a draft when the change fails. */
+  draft: EditState;
 };
+
+/** A change of the slides that failed: what was sent, to edit and send again, and why. */
+export type SlideDraft = { state: EditState; error: string };
 
 type PresentationJobsState = {
   /** By document id for a generation, by [slideChangeKey] for a change of slides. */
   jobs: Record<string, PresentationJobState>;
   /** The documents whose dialog is open: they show the result themselves. */
   watched: ReadonlySet<string>;
+  /** By presentation id: the changes of the slides that failed, for the next edit screen. */
+  drafts: Record<string, SlideDraft>;
+  /** The edit screen took the draft of [presentationId] (or it is no longer wanted). */
+  takeDraft: (presentationId: string) => SlideDraft | null;
   start: (options: StartOptions) => void;
   /** "Update" with slides added or removed: the AI changes the page, the person goes on. */
   startSlideChange: (options: SlideChangeOptions) => void;
@@ -112,21 +128,33 @@ export const usePresentationJobs = create<PresentationJobsState>((set, get) => {
       })
       .finally(() => {
         if (controllers.get(key) === controller) controllers.delete(key);
-        // Even a job that failed here may have published (a timeout): the menu asks again,
-        // and the texts of a presentation are read again.
-        void queryClient.invalidateQueries({ queryKey: menuKeys.all(workspaceId) });
+        // Even a job that failed here may have published (a timeout): the menu asks again.
+        void queryClient.invalidateQueries({ queryKey: menuKeys.presentations(workspaceId) });
       });
   };
 
   return {
     jobs: {},
     watched: new Set(),
+    drafts: {},
+
+    takeDraft: (presentationId) => {
+      const draft = get().drafts[presentationId] ?? null;
+      if (draft) {
+        set((state) => {
+          const drafts = { ...state.drafts };
+          delete drafts[presentationId];
+          return { drafts };
+        });
+      }
+      return draft;
+    },
 
     start: ({ workspaceId, documentId, saveFirst }) => {
       if (get().jobs[documentId]?.kind === "running") return;
 
       void runJob(documentId, workspaceId, async (options) => {
-        await saveFirst();
+        if (!(await saveFirst())) throw new PresentationError(t("presentationSaveFailed"));
         return generatePresentation(workspaceId, documentId, options);
       }).then((result) => {
         if (!result || get().watched.has(documentId)) return;
@@ -142,17 +170,23 @@ export const usePresentationJobs = create<PresentationJobsState>((set, get) => {
       });
     },
 
-    startSlideChange: ({ workspaceId, presentationId, title, slides }) => {
+    startSlideChange: ({ workspaceId, presentation, draft }) => {
+      const presentationId = presentation.id;
       const key = slideChangeKey(presentationId);
       if (get().jobs[key]?.kind === "running") return;
-      const name = title.trim() || t("untitled");
+      const name = presentation.title.trim() || t("untitled");
+      get().takeDraft(presentationId);
 
       showToast(t("presentationSlidesChanging", { title: name }));
       void runJob(key, workspaceId, (options) =>
-        editPresentationSlides(workspaceId, presentationId, slides, options),
+        editPresentationSlides(workspaceId, presentationId, toEdited(draft.slides), options),
       ).then((result) => {
-        // The edit screen reads the texts again; the store keeps nothing once it is told.
         update(key, null);
+        // Only this presentation's texts are read again: an edit screen of another one keeps
+        // its changes.
+        void queryClient.invalidateQueries({
+          queryKey: presentationContentKey(workspaceId, presentationId),
+        });
         if (result?.kind === "done") {
           showToast(t("presentationSlidesChanged", { title: name }), {
             kind: "success",
@@ -160,9 +194,18 @@ export const usePresentationJobs = create<PresentationJobsState>((set, get) => {
             action: openPage(result.presentation),
           });
         } else if (result?.kind === "failed") {
+          // What was sent waits for the next edit screen of this presentation.
+          set((state) => ({
+            drafts: { ...state.drafts, [presentationId]: { state: draft, error: result.message } },
+          }));
           showToast(t("presentationSlidesFailed", { title: name, reason: result.message }), {
             kind: "error",
             duration: TOAST_MS,
+            action: {
+              label: t("presentationEdit"),
+              onClick: () =>
+                useMenuDialogs.getState().open({ type: "editPresentation", presentation }),
+            },
           });
         }
       });

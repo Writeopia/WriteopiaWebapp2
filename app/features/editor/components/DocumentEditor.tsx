@@ -59,7 +59,7 @@ export function DocumentEditor({ document, navigation }: DocumentEditorProps) {
     created.getState().dispatch({ type: "load", document, readOnly: document.isLocked });
     return created;
   });
-  const { status, retry, flush } = useDocumentSync(store, document, workspace.id);
+  const { status, retry, flush, saveAll } = useDocumentSync(store, document, workspace.id);
 
   // A link card made here (a pasted address) gets the description of its page from the
   // backend, once it is saved there.
@@ -175,7 +175,7 @@ export function DocumentEditor({ document, navigation }: DocumentEditorProps) {
 
       askAi: () => askAi.current(),
 
-      saveNow: flush,
+      saveNow: saveAll,
 
       focusCanvas: () => {
         const canvas = containerRef.current?.querySelector<HTMLElement>("[data-editor-canvas]");
@@ -185,7 +185,7 @@ export function DocumentEditor({ document, navigation }: DocumentEditorProps) {
         canvas.focus({ preventScroll: true });
       },
     }),
-    [store, workspace.id, document.parentId, navigate, queryClient, flush],
+    [store, workspace.id, document.parentId, navigate, queryClient, saveAll],
   );
 
   return (

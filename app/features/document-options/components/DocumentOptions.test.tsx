@@ -668,6 +668,33 @@ describe("presentations", () => {
     expect(order).toContain("sync");
   });
 
+  it("sends no generation while the edits could not be saved", async () => {
+    backend();
+    let generations = 0;
+    server.use(
+      http.post(
+        apiUrl("/docs/workspace/:ws/document/:id/steps/sync"),
+        () => new HttpResponse("down", { status: 500 }),
+      ),
+      http.post(GENERATE, () => {
+        generations++;
+        return HttpResponse.json({ error: "unexpected" }, { status: 500 });
+      }),
+    );
+    renderTrip();
+    await userEvent.type(await screen.findByRole("textbox", { name: "Title" }), " to Lisbon");
+    await openAction("Presentation");
+    const dialog = await screen.findByRole("dialog", { name: "Presentation" });
+
+    await userEvent.click(within(dialog).getByRole("button", { name: "Create presentation" }));
+
+    // Three failed requests, 0.5 s, 1 s and 2 s apart, before the sync gives up.
+    expect(await within(dialog).findByRole("alert", {}, { timeout: 5_000 })).toHaveTextContent(
+      "The document could not be saved",
+    );
+    expect(generations).toBe(0);
+  }, 10_000);
+
   it("says why the backend refused", async () => {
     backend();
     server.use(

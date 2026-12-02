@@ -583,6 +583,8 @@ export const en = {
   presentationDone: "Done",
   presentationPublished: "“{title}” is published",
   presentationFailed: "Something went wrong. Please try again.",
+  presentationSaveFailed:
+    "The document could not be saved, so the AI can't read it as it is. Please try again once it is saved.",
   presentationUntitled: "Untitled presentation",
   presentationEdit: "Edit",
   presentationEditTitle: "Edit presentation",
@@ -597,6 +599,8 @@ export const en = {
   presentationEditUpdatingTexts: "Updating the texts…",
   presentationEditUpdated: "Updated. The page shows the changes within a minute.",
   presentationEditUpdateFailed: "The presentation could not be updated. Please try again.",
+  presentationEditDraftFailed:
+    "Your last changes could not be made: {reason} They are below, to try again.",
   presentationEditDiscardTitle: "Discard your changes?",
   presentationEditDiscard: "Discard",
   presentationEditKeepEditing: "Keep editing",
@@ -615,6 +619,8 @@ export const en = {
   presentationSlidesChanged: "The slides of “{title}” were changed",
   presentationSlidesFailed: "The slides of “{title}” could not be changed: {reason}",
   unpublishItemTitle: "Unpublish “{title}”?",
+  presentationsLoadError: "The presentations could not be loaded.",
+  unpublishItemsTitle: "Unpublish {count} presentations?",
   unpublishWarning: "The link of the presentation stops working for everyone.",
   unpublishPresentationsWarning: "The links of the presentations stop working for everyone.",
 } as const;

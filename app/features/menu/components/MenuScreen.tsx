@@ -90,7 +90,7 @@ function useViewPresentations(view: MenuView) {
       all.filter((presentation) =>
         view.kind === "folder" ? presentation.folderId === view.folderId : presentation.favorite,
       ),
-  }).data;
+  });
 }
 
 /**
@@ -108,7 +108,8 @@ export function MenuScreen({ view }: { view: MenuView }) {
   const createDocument = useCreateDocument();
 
   const contents = useViewContents(view);
-  const presentations = useViewPresentations(view);
+  const presentationsQuery = useViewPresentations(view);
+  const presentations = presentationsQuery.data;
   const path = useQuery(
     folderPathQuery(workspaceId, view.kind === "folder" ? view.folderId : ROOT_FOLDER_ID),
   );
@@ -204,6 +205,13 @@ export function MenuScreen({ view }: { view: MenuView }) {
         className="relative min-h-0 flex-1 overflow-y-auto p-4"
         onPointerDown={dragBox.onPointerDown}
       >
+        {presentationsQuery.isError && !contents.isError && (
+          <PresentationsLoadError
+            error={presentationsQuery.error}
+            retrying={presentationsQuery.isFetching}
+            onRetry={() => void presentationsQuery.refetch()}
+          />
+        )}
         {contents.isPending ? (
           <Skeletons arrangement={arrangement} />
         ) : contents.isError ? (
@@ -453,6 +461,34 @@ function LoadError({ error, onRetry }: { error: unknown; onRetry: () => void }) 
           {t("retry")}
         </Button>
       )}
+    </div>
+  );
+}
+
+/**
+ * The presentations could not be read: the folders and documents stay, with this above them. A
+ * refusal for the account (403) is the premium notice of the menu itself, so it says nothing.
+ */
+function PresentationsLoadError({
+  error,
+  retrying,
+  onRetry,
+}: {
+  error: unknown;
+  retrying: boolean;
+  onRetry: () => void;
+}) {
+  if (error instanceof ApiError && error.isForbidden) return null;
+
+  return (
+    <div
+      role="alert"
+      className="mb-4 flex items-center gap-3 rounded-lg border border-card-border px-3 py-2 text-sm"
+    >
+      <span className="flex-1 text-error">{t("presentationsLoadError")}</span>
+      <Button variant="secondary" loading={retrying} onClick={onRetry}>
+        {t("retry")}
+      </Button>
     </div>
   );
 }

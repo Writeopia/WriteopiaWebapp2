@@ -171,6 +171,17 @@ export function workspaceDocumentsQuery(workspaceId: string) {
   });
 }
 
+/**
+ * Waits for every request, then fails when one did: a change made of several requests is taken
+ * back (and the lists asked again) only once none of them is still on its way.
+ */
+async function settleAll(requests: (Promise<unknown> | null)[]): Promise<void> {
+  const sent = requests.filter((request): request is Promise<unknown> => request !== null);
+  const results = await Promise.allSettled(sent);
+  const failure = results.find((result) => result.status === "rejected");
+  if (failure) throw failure.reason;
+}
+
 type Snapshot = {
   contents: [QueryKey, FolderContents | undefined][];
   presentations: WebPresentation[] | undefined;
@@ -219,10 +230,14 @@ function useOptimisticMutation<Variables, Result = void>(
     mutationFn: (variables: Variables) => request(workspaceId, variables),
     onMutate: async (variables): Promise<Snapshot> => {
       const presentationsKey = menuKeys.presentations(workspaceId);
-      const presentations = queryClient.getQueryData<WebPresentation[]>(presentationsKey);
-      if (applyPresentations && presentations) {
+      let presentations: WebPresentation[] | undefined;
+      if (applyPresentations) {
+        // Read after the cancel: an answer that landed meanwhile is what the change goes on.
         await queryClient.cancelQueries({ queryKey: presentationsKey });
-        queryClient.setQueryData(presentationsKey, applyPresentations(presentations, variables));
+        presentations = queryClient.getQueryData<WebPresentation[]>(presentationsKey);
+        if (presentations) {
+          queryClient.setQueryData(presentationsKey, applyPresentations(presentations, variables));
+        }
       }
       if (!apply) return { contents: [], presentations };
 
@@ -344,7 +359,7 @@ export function useMenuMutations() {
       workspaceId,
       { entries, favorite }: { entries: MenuEntry[]; favorite: boolean },
     ) => {
-      await Promise.all(
+      await settleAll(
         entries.map((entry) => {
           switch (entry.kind) {
             case "folder":
@@ -392,7 +407,7 @@ export function useMenuMutations() {
         .filter((entry) => entry.kind === "presentation")
         .map((e) => e.id);
 
-      await Promise.all([
+      await settleAll([
         ...folderIds.map((folderId) => menuApi.deleteFolder(workspaceId, folderId)),
         documentIds.length > 0 ? menuApi.deleteDocuments(workspaceId, documentIds) : null,
         ...presentationIds.map((id) => presentationsApi.unpublishPresentation(workspaceId, id)),
@@ -411,7 +426,7 @@ export function useMenuMutations() {
       workspaceId,
       { entries, targetId }: { entries: MenuEntry[]; targetId: string },
     ) => {
-      await Promise.all(
+      await settleAll(
         entries
           .filter((entry) => entryParentId(entry) !== targetId && entry.id !== targetId)
           .map((entry) => {

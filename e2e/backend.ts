@@ -98,6 +98,7 @@ export class FakeBackend {
     if (path === "/auth/session/status") return json({ authenticated: true });
     if (path === "/workspace/user") return json([workspace]);
     if (path === `${docs}/user/favorites`) return json([]);
+    if (path === `${docs}/web-presentations`) return json({ presentations: [] });
     if (path.startsWith(`${docs}/folder/`) && path.endsWith("/contents/preview")) {
       return json({ folders: [], documents: [{ ...this.document(), content: [] }], tags: [] });
     }

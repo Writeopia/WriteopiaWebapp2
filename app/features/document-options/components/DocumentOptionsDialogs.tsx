@@ -5,9 +5,10 @@ import { useEffect, useState } from "react";
 import { ApiError } from "~/core/api";
 import { t } from "~/core/i18n";
 import type { Icon } from "~/core/models";
-import { Button, Dialog, showToast, Spinner } from "~/core/ui";
+import { Button, Dialog, Spinner } from "~/core/ui";
 import { useEditorActions } from "~/features/editor/components/editorContext";
 import { useEditor } from "~/features/editor/state/store";
+import { copyLink } from "~/features/menu/actions";
 import { deleteDocuments } from "~/features/menu/api";
 import { IconPicker } from "~/features/menu/components/IconPicker";
 import { menuKeys } from "~/features/menu/queries";
@@ -125,12 +126,7 @@ function PublishDialog({
   }
 
   const link = siteUrl(document.id);
-  const copy = () => {
-    navigator.clipboard
-      .writeText(link)
-      .then(() => showToast(t("publishLinkCopied"), { kind: "success" }))
-      .catch(() => showToast(t("publishCopyFailed"), { kind: "error" }));
-  };
+  const copy = () => copyLink(link);
 
   return (
     <Dialog
