@@ -25,7 +25,12 @@ export function useDocumentSync(
   store: StoreApi<EditorStore>,
   document: Document,
   workspaceId: string,
-): { status: SyncStatus; retry: () => void; flush: () => Promise<void> } {
+): {
+  status: SyncStatus;
+  retry: () => void;
+  flush: () => Promise<void>;
+  saveAll: () => Promise<boolean>;
+} {
   const queryClient = useQueryClient();
   const [status, setStatus] = useState<SyncStatus>("saved");
   const syncRef = useRef<StepSync | null>(null);
@@ -109,5 +114,6 @@ export function useDocumentSync(
 
   const retry = useCallback(() => void syncRef.current?.retry(), []);
   const flush = useCallback(() => syncRef.current?.flush() ?? Promise.resolve(), []);
-  return { status, retry, flush };
+  const saveAll = useCallback(() => syncRef.current?.saveAll() ?? Promise.resolve(true), []);
+  return { status, retry, flush, saveAll };
 }

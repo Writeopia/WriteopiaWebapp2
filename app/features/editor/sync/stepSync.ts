@@ -70,6 +70,8 @@ export class StepSync {
   private gone = new Set<string>();
   /** Server time minus browser time, from the last answer: changes are stamped in server time. */
   private clockOffset = 0;
+  /** Told every status, for [saveAll]. */
+  private readonly listeners = new Set<(status: SyncStatus) => void>();
 
   /** [loaded]: the blocks the editor opened with, which the server holds. */
   constructor(options: StepSyncOptions, loaded: readonly Block[]) {
@@ -110,6 +112,34 @@ export class StepSync {
     return this.run();
   }
 
+  /**
+   * Sends what waits and everything edited until it is all on the server, retrying as usual.
+   * True once nothing is left to send; false when the sync gave up (three failures in a row).
+   * Unlike [flush], a request that failed or edits made while one was out are not "done".
+   */
+  saveAll(): Promise<boolean> {
+    if (this.stopped) return Promise.resolve(!this.hasChanges());
+
+    return new Promise((resolve) => {
+      const settle = (saved: boolean) => {
+        this.listeners.delete(listener);
+        resolve(saved);
+      };
+      const listener = (status: SyncStatus) => {
+        if (status === "failed") settle(false);
+        else if (status === "saved" && !this.hasChanges()) settle(true);
+      };
+      this.listeners.add(listener);
+
+      // After a failure the sync waits for a retry; anything else is sent now.
+      const started = this.status === "failed" ? this.retry() : this.flush();
+      void started.then(() => {
+        if (this.status === "failed") settle(false);
+        else if (!this.hasUnsaved()) settle(true);
+      });
+    });
+  }
+
   /** After a failure: tries again at once. */
   retry(): Promise<void> {
     this.failures = 0;
@@ -121,6 +151,12 @@ export class StepSync {
   hasUnsaved(): boolean {
     const { changes, deletions } = this.changes();
     return changes.length > 0 || deletions.length > 0 || this.inFlight !== null;
+  }
+
+  /** Whether blocks were changed here and not sent, a request out aside. */
+  private hasChanges(): boolean {
+    const { changes, deletions } = this.changes();
+    return changes.length > 0 || deletions.length > 0;
   }
 
   /** The ids of the blocks changed here and not sent yet: they win over the server's. */
@@ -282,5 +318,6 @@ export class StepSync {
     if (this.status === status) return;
     this.status = status;
     this.options.onStatus(status);
+    for (const listener of [...this.listeners]) listener(status);
   }
 }

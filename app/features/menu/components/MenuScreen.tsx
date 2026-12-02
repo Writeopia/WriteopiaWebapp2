@@ -39,6 +39,7 @@ import {
   folderContentsQuery,
   folderPathQuery,
   type MoveTarget,
+  presentationsQuery,
   useSummarize,
   workspaceDocumentsQuery,
 } from "../queries";
@@ -76,6 +77,23 @@ function useViewContents(view: MenuView) {
 }
 
 /**
+ * The presentations the view lists: the ones of the folder, or the favorite ones. The tag views
+ * have none, since presentations have no tags.
+ */
+function useViewPresentations(view: MenuView) {
+  const workspaceId = useWorkspace().workspace.id;
+
+  return useQuery({
+    ...presentationsQuery(workspaceId),
+    enabled: view.kind !== "tag",
+    select: (all) =>
+      all.filter((presentation) =>
+        view.kind === "folder" ? presentation.folderId === view.folderId : presentation.favorite,
+      ),
+  });
+}
+
+/**
  * The document menu: the folders and the documents of a view as cards, with the ways to show,
  * sort, create, select, move and delete them. Mounted again for each view (a key on the
  * route), so the selection never carries from one folder to another.
@@ -90,6 +108,8 @@ export function MenuScreen({ view }: { view: MenuView }) {
   const createDocument = useCreateDocument();
 
   const contents = useViewContents(view);
+  const presentationsQuery = useViewPresentations(view);
+  const presentations = presentationsQuery.data;
   const path = useQuery(
     folderPathQuery(workspaceId, view.kind === "folder" ? view.folderId : ROOT_FOLDER_ID),
   );
@@ -100,8 +120,8 @@ export function MenuScreen({ view }: { view: MenuView }) {
       view.kind === "tag"
         ? { ...data, documents: data.documents.filter((doc) => doc.tagIds.includes(view.tagId)) }
         : data;
-    return sortEntries(entriesOf(listed), orderBy);
-  }, [data, view, orderBy]);
+    return sortEntries(entriesOf(listed, view.kind === "tag" ? [] : presentations), orderBy);
+  }, [data, presentations, view, orderBy]);
 
   // Ids that are no longer listed (deleted, moved away) drop out of the selection by themselves.
   const [picked, dispatch] = useReducer(selectionReducer, EMPTY_SELECTION);
@@ -185,6 +205,13 @@ export function MenuScreen({ view }: { view: MenuView }) {
         className="relative min-h-0 flex-1 overflow-y-auto p-4"
         onPointerDown={dragBox.onPointerDown}
       >
+        {presentationsQuery.isError && !contents.isError && (
+          <PresentationsLoadError
+            error={presentationsQuery.error}
+            retrying={presentationsQuery.isFetching}
+            onRetry={() => void presentationsQuery.refetch()}
+          />
+        )}
         {contents.isPending ? (
           <Skeletons arrangement={arrangement} />
         ) : contents.isError ? (
@@ -434,6 +461,34 @@ function LoadError({ error, onRetry }: { error: unknown; onRetry: () => void }) 
           {t("retry")}
         </Button>
       )}
+    </div>
+  );
+}
+
+/**
+ * The presentations could not be read: the folders and documents stay, with this above them. A
+ * refusal for the account (403) is the premium notice of the menu itself, so it says nothing.
+ */
+function PresentationsLoadError({
+  error,
+  retrying,
+  onRetry,
+}: {
+  error: unknown;
+  retrying: boolean;
+  onRetry: () => void;
+}) {
+  if (error instanceof ApiError && error.isForbidden) return null;
+
+  return (
+    <div
+      role="alert"
+      className="mb-4 flex items-center gap-3 rounded-lg border border-card-border px-3 py-2 text-sm"
+    >
+      <span className="flex-1 text-error">{t("presentationsLoadError")}</span>
+      <Button variant="secondary" loading={retrying} onClick={onRetry}>
+        {t("retry")}
+      </Button>
     </div>
   );
 }

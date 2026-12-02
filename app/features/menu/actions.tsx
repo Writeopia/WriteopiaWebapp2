@@ -1,19 +1,22 @@
 import {
   Copy,
+  ExternalLink,
   FolderInput,
   FolderPlus,
   Heart,
   HeartOff,
+  Link as LinkIcon,
   PencilLine,
   Plus,
   Smile,
+  SquarePen,
   Trash2,
 } from "lucide-react";
 import { createContext, type ReactNode, useContext } from "react";
 import { useNavigate } from "react-router";
 
 import { t } from "~/core/i18n";
-import type { MenuItem } from "~/core/ui";
+import { type MenuItem, showToast } from "~/core/ui";
 import { useWorkspace } from "~/features/workspaces/WorkspaceContext";
 
 import { useMenuDialogs } from "./dialogs";
@@ -65,6 +68,56 @@ export function useEntryActions(): (entry: MenuEntry, withCreate?: boolean) => M
   return (entry, withCreate = false) => {
     const favorite = entryIsFavorite(entry);
     const items: MenuItem[] = [];
+    const favoriteItem: MenuItem = {
+      id: "favorite",
+      label: favorite ? t("unfavorite") : t("favorite"),
+      icon: favorite ? (
+        <HeartOff size={ICON_SIZE} aria-hidden />
+      ) : (
+        <Heart size={ICON_SIZE} aria-hidden />
+      ),
+      onSelect: () => setFavorite.mutate({ entries: [entry], favorite: !favorite }),
+    };
+    const moveItem: MenuItem = {
+      id: "move",
+      label: t("moveTo"),
+      icon: <FolderInput size={ICON_SIZE} aria-hidden />,
+      onSelect: () => openDialog({ type: "move", entries: [entry] }),
+    };
+
+    if (entry.kind === "presentation") {
+      const { url } = entry.presentation;
+      return [
+        {
+          id: "open",
+          label: t("open"),
+          icon: <ExternalLink size={ICON_SIZE} aria-hidden />,
+          onSelect: () => void window.open(url, "_blank", "noopener,noreferrer"),
+        },
+        {
+          id: "edit",
+          label: t("presentationEdit"),
+          icon: <SquarePen size={ICON_SIZE} aria-hidden />,
+          onSelect: () =>
+            openDialog({ type: "editPresentation", presentation: entry.presentation }),
+        },
+        {
+          id: "copyLink",
+          label: t("presentationCopyLink"),
+          icon: <LinkIcon size={ICON_SIZE} aria-hidden />,
+          onSelect: () => copyLink(url),
+        },
+        favoriteItem,
+        moveItem,
+        {
+          id: "delete",
+          label: t("unpublish"),
+          icon: <Trash2 size={ICON_SIZE} aria-hidden />,
+          danger: true,
+          onSelect: () => openDialog({ type: "delete", entries: [entry] }),
+        },
+      ];
+    }
 
     if (entry.kind === "folder" && withCreate) {
       items.push(
@@ -108,16 +161,7 @@ export function useEntryActions(): (entry: MenuEntry, withCreate?: boolean) => M
       });
     }
 
-    items.push({
-      id: "favorite",
-      label: favorite ? t("unfavorite") : t("favorite"),
-      icon: favorite ? (
-        <HeartOff size={ICON_SIZE} aria-hidden />
-      ) : (
-        <Heart size={ICON_SIZE} aria-hidden />
-      ),
-      onSelect: () => setFavorite.mutate({ entries: [entry], favorite: !favorite }),
-    });
+    items.push(favoriteItem);
 
     if (entry.kind === "document") {
       items.push({
@@ -128,22 +172,27 @@ export function useEntryActions(): (entry: MenuEntry, withCreate?: boolean) => M
       });
     }
 
-    items.push(
-      {
-        id: "move",
-        label: t("moveTo"),
-        icon: <FolderInput size={ICON_SIZE} aria-hidden />,
-        onSelect: () => openDialog({ type: "move", entries: [entry] }),
-      },
-      {
-        id: "delete",
-        label: t("delete"),
-        icon: <Trash2 size={ICON_SIZE} aria-hidden />,
-        danger: true,
-        onSelect: () => openDialog({ type: "delete", entries: [entry] }),
-      },
-    );
+    items.push(moveItem, {
+      id: "delete",
+      label: t("delete"),
+      icon: <Trash2 size={ICON_SIZE} aria-hidden />,
+      danger: true,
+      onSelect: () => openDialog({ type: "delete", entries: [entry] }),
+    });
 
     return items;
   };
+}
+
+/** Copies a public link and says how it went. */
+export function copyLink(url: string): void {
+  // Missing outside secure contexts (plain http) and in some embedded browsers.
+  if (!(navigator as Partial<Navigator>).clipboard) {
+    showToast(t("publishCopyFailed"), { kind: "error" });
+    return;
+  }
+  navigator.clipboard
+    .writeText(url)
+    .then(() => showToast(t("publishLinkCopied"), { kind: "success" }))
+    .catch(() => showToast(t("publishCopyFailed"), { kind: "error" }));
 }

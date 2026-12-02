@@ -9,10 +9,11 @@ import { cn, Menu, Spinner } from "~/core/ui";
 import { useEntryActions, useMenuActions } from "~/features/menu/actions";
 import { useDragStore, useFolderDrop } from "~/features/menu/dnd";
 import { ItemIcon } from "~/features/menu/icons";
-import { documentEntry, entriesOf, folderEntry } from "~/features/menu/model";
+import { documentEntry, entriesOf, folderEntry, presentationEntry } from "~/features/menu/model";
 import { appPaths } from "~/features/menu/paths";
-import { displayTitle, folderContentsQuery } from "~/features/menu/queries";
+import { displayTitle, folderContentsQuery, presentationsQuery } from "~/features/menu/queries";
 import { sortEntries } from "~/features/menu/sorting";
+import type { WebPresentation } from "~/features/presentations/api";
 import { useWorkspace } from "~/features/workspaces/WorkspaceContext";
 
 const INDENT = 14;
@@ -34,6 +35,10 @@ export function FolderTree() {
 function TreeLevel({ folderId, depth }: { folderId: string; depth: number }) {
   const { workspace } = useWorkspace();
   const contents = useQuery(folderContentsQuery(workspace.id, folderId));
+  const presentations = useQuery({
+    ...presentationsQuery(workspace.id),
+    select: (all) => all.filter((presentation) => presentation.folderId === folderId),
+  });
   const indent = { paddingLeft: 8 + depth * INDENT };
 
   if (contents.isPending) {
@@ -49,7 +54,7 @@ function TreeLevel({ folderId, depth }: { folderId: string; depth: number }) {
     return null;
   }
 
-  const entries = sortEntries(entriesOf(contents.data), "title");
+  const entries = sortEntries(entriesOf(contents.data, presentations.data), "title");
 
   if (entries.length === 0) {
     return depth === 0 ? null : (
@@ -63,10 +68,10 @@ function TreeLevel({ folderId, depth }: { folderId: string; depth: number }) {
     <ul>
       {entries.map((entry) => (
         <li key={entry.id}>
-          {entry.kind === "folder" ? (
-            <FolderNode folder={entry.folder} depth={depth} />
-          ) : (
-            <DocumentRow document={entry.document} depth={depth} />
+          {entry.kind === "folder" && <FolderNode folder={entry.folder} depth={depth} />}
+          {entry.kind === "document" && <DocumentRow document={entry.document} depth={depth} />}
+          {entry.kind === "presentation" && (
+            <PresentationRow presentation={entry.presentation} depth={depth} />
           )}
         </li>
       ))}
@@ -148,6 +153,42 @@ function DocumentRow({ document, depth }: { document: Document; depth: number })
         <ItemIcon icon={document.icon} kind="document" size={16} className="shrink-0" />
         <span className="truncate">{displayTitle(entry)}</span>
       </NavLink>
+    </div>
+  );
+}
+
+/** A presentation of the tree: a click opens its page in a new tab, a drag moves it. */
+function PresentationRow({
+  presentation,
+  depth,
+}: {
+  presentation: WebPresentation;
+  depth: number;
+}) {
+  const entry = presentationEntry(presentation);
+
+  return (
+    <div
+      draggable
+      onDragStart={(event) => {
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("text/plain", displayTitle(entry));
+        useDragStore.getState().start([entry]);
+      }}
+      onDragEnd={() => useDragStore.getState().end()}
+      className="flex items-center rounded-md hover:bg-options-selector"
+      style={{ paddingLeft: 28 + depth * INDENT }}
+    >
+      <a
+        href={presentation.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        draggable={false}
+        className={rowClasses({ isActive: false })}
+      >
+        <ItemIcon icon={null} kind="presentation" size={16} className="shrink-0" />
+        <span className="truncate">{displayTitle(entry)}</span>
+      </a>
     </div>
   );
 }

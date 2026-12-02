@@ -9,8 +9,8 @@ Reference: `Writeopia/application/features/search/` (`SearchDialog.kt`, `SearchA
 
 - A dialog opened from the side menu or ⌘K / Ctrl+K.
 - Empty query: "Recent" documents.
-- Typing (debounced): `GET /api/docs/workspace/{ws}/document/search` → documents and
-  presentations. Show title, icon, and a snippet with the match highlighted.
+- Typing (debounced): `GET /api/docs/workspace/{ws}/document/search` → documents. Show title,
+  icon, and a snippet with the match highlighted.
 - Arrow keys + Enter to open; Esc closes.
 
 ## Published site view (M5)

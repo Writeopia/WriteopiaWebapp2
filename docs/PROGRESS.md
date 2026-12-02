@@ -19,6 +19,43 @@ Entry template:
 
 ---
 
+## 2026-12-02 — M8 — Web presentations
+
+Implements the presentations part of `docs/plan/07-ai.md`, rewritten for the presentations the
+apps have now: web pages the cloud AI writes and publishes at a public link.
+
+**Done**
+
+- `app/features/presentations`: the API (list, update, unpublish, generate and follow a job, the
+  stage texts) and the store of running jobs; the Presentation dialog of the editor, from the
+  document actions and the side panel, which saves the pending edits before starting.
+- Menu: presentations are entries next to the documents, in their folder and in the favorites,
+  and in the side tree; favorite, move (dialog and drag), copy link and unpublish.
+- Search: the results of the old in-app presentations are gone.
+
+**Decisions**
+
+- A presentation card is a link to its page (`target="_blank"`), not a route of the app.
+- The job is followed outside the dialog, with a toast when it ends while the dialog is closed;
+  Cancel only stops following, as on the other apps.
+
+**Verified**
+
+- `pnpm lint`, `pnpm typecheck`, `pnpm test` (629 passed).
+- Not verified: nothing in a browser or against a real backend.
+
+**Done (same day, second part)**
+
+- Editing a presentation from its card: the texts slide by slide, slides added (said in words)
+  or removed, one Update for all; texts alone go into the page at once, slide changes run as a
+  background AI job with toasts. 647 tests pass.
+
+**Next**
+
+- Showing the presentations whose folder is gone at the top level.
+
+---
+
 ## 2026-11-17 — M4/M5/M8 extras — Search, site, graph, drawing, notifications
 
 Implements `docs/plan/09-extras.md` except its M9 part (hardening and cut-over).

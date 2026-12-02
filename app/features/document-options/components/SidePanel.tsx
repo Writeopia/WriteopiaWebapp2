@@ -187,7 +187,7 @@ function PageOptions() {
 
       <Section title={t("export")}>{["exportMarkdown", "exportJson"].map(render)}</Section>
 
-      <Section title={t("publish")}>{render("publish")}</Section>
+      <Section title={t("publish")}>{["publish", "presentation"].map(render)}</Section>
     </>
   );
 }

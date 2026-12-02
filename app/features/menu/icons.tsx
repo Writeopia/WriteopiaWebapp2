@@ -44,6 +44,7 @@ import {
   PencilLine,
   Play,
   Plus,
+  Presentation,
   Redo2,
   Rows3,
   Save,
@@ -142,17 +143,18 @@ export const ICON_TINTS: readonly number[] = [
 type ItemIconProps = {
   icon: Icon | null;
   /** What the icon is of: it decides the drawing when there is no icon, or an unknown one. */
-  kind: "folder" | "document";
+  kind: "folder" | "document" | "presentation";
   size?: number;
   className?: string;
 };
 
 /**
  * The icon of a folder or a document in its tint. Without an icon a folder shows the open
- * folder in the accent color and a document the plain page.
+ * folder in the accent color, a document the plain page and a presentation a board.
  */
 export function ItemIcon({ icon, kind, size = 18, className }: ItemIconProps) {
-  const Drawing = (icon && MENU_ICONS[icon.label]) ?? (kind === "folder" ? FolderOpen : FileMinus);
+  const fallback = { folder: FolderOpen, document: FileMinus, presentation: Presentation }[kind];
+  const Drawing = (icon && MENU_ICONS[icon.label]) ?? fallback;
   const tint = icon?.tint ?? null;
 
   return (

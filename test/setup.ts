@@ -10,6 +10,7 @@ import { useDrawingDialog } from "~/features/drawing/dialogs";
 import { useMenuDialogs } from "~/features/menu/dialogs";
 import { useDragStore } from "~/features/menu/dnd";
 import { useMenuPreferences } from "~/features/menu/preferences";
+import { usePresentationJobs } from "~/features/presentations/jobs";
 import { useShellStore } from "~/features/shell/store";
 
 import { server } from "./msw/server";
@@ -30,6 +31,10 @@ afterEach(() => {
   useMenuPreferences.getState().reload();
   useShellStore.getState().reload();
   useDrawingDialog.getState().close();
+  // A job still following its backend would go on reading into the next test.
+  const { jobs, cancel } = usePresentationJobs.getState();
+  Object.keys(jobs).forEach(cancel);
+  usePresentationJobs.setState({ jobs: {}, watched: new Set(), drafts: {} });
 });
 
 afterAll(() => server.close());

@@ -1,5 +1,5 @@
 import { Check, EllipsisVertical, Heart } from "lucide-react";
-import type { DragEvent, MouseEvent } from "react";
+import type { DragEvent, MouseEvent, ReactNode } from "react";
 import { Link } from "react-router";
 
 import { relativeTime, t } from "~/core/i18n";
@@ -7,7 +7,13 @@ import { cn, Menu, type MenuItem } from "~/core/ui";
 
 import { useDragStore, useFolderDrop } from "../dnd";
 import { ItemIcon } from "../icons";
-import { type Arrangement, entryIcon, entryIsFavorite, type MenuEntry } from "../model";
+import {
+  type Arrangement,
+  entryIcon,
+  entryIsFavorite,
+  entryUpdatedAt,
+  type MenuEntry,
+} from "../model";
 import { appPaths } from "../paths";
 import { displayTitle, type MoveTarget } from "../queries";
 import { documentHeader, DocumentPreview, previewSnippet, previewSteps } from "./DocumentPreview";
@@ -79,9 +85,8 @@ export function EntryCard({
         isOver && "ring-2 ring-accent",
       )}
     >
-      <Link
-        to={entry.kind === "folder" ? appPaths.folder(entry.id) : appPaths.document(entry.id)}
-        draggable={false}
+      <EntryLink
+        entry={entry}
         onClick={onClick}
         className={cn(
           "min-w-0 flex-1 overflow-hidden",
@@ -93,7 +98,7 @@ export function EntryCard({
         ) : (
           <CardBody entry={entry} title={title} arrangement={arrangement} />
         )}
-      </Link>
+      </EntryLink>
 
       <span
         className={cn(
@@ -136,9 +141,47 @@ export function EntryCard({
   );
 }
 
+type EntryLinkProps = {
+  entry: MenuEntry;
+  onClick: (event: MouseEvent) => void;
+  className: string;
+  children: ReactNode;
+};
+
+/**
+ * Where a card goes: a folder or a document opens in the app, a presentation opens its page in
+ * a new tab of the browser.
+ */
+function EntryLink({ entry, onClick, className, children }: EntryLinkProps) {
+  if (entry.kind === "presentation") {
+    return (
+      <a
+        href={entry.presentation.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        draggable={false}
+        onClick={onClick}
+        className={className}
+      >
+        {children}
+      </a>
+    );
+  }
+
+  return (
+    <Link
+      to={entry.kind === "folder" ? appPaths.folder(entry.id) : appPaths.document(entry.id)}
+      draggable={false}
+      onClick={onClick}
+      className={className}
+    >
+      {children}
+    </Link>
+  );
+}
+
 function ListRow({ entry, title }: { entry: MenuEntry; title: string }) {
-  const updatedAt =
-    entry.kind === "folder" ? entry.folder.lastUpdatedAt : entry.document.lastUpdatedAt;
+  const updatedAt = entryUpdatedAt(entry);
 
   return (
     <>
@@ -147,6 +190,7 @@ function ListRow({ entry, title }: { entry: MenuEntry; title: string }) {
       {entryIsFavorite(entry) && <FavoriteMark />}
       <span className="min-w-0 flex-1 truncate text-sm text-text-lighter">
         {entry.kind === "document" && previewSnippet(entry.document)}
+        {entry.kind === "presentation" && t("presentation")}
       </span>
       <time
         dateTime={new Date(updatedAt).toISOString()}
@@ -191,6 +235,13 @@ function CardBody({
           >
             {relativeTime(entry.folder.lastUpdatedAt)}
           </time>
+        ) : entry.kind === "presentation" ? (
+          <p className="text-sm text-text-lighter">
+            {t("presentation")} ·{" "}
+            <time dateTime={new Date(entry.presentation.updatedAt).toISOString()}>
+              {relativeTime(entry.presentation.updatedAt)}
+            </time>
+          </p>
         ) : (
           <div className="min-h-0 flex-1 overflow-hidden">
             <DocumentPreview

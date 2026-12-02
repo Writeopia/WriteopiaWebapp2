@@ -1,0 +1,425 @@
+import { z } from "zod";
+
+import { api, ApiError, NetworkError } from "~/core/api";
+import { ROOT_FOLDER_ID } from "~/core/models";
+
+/**
+ * The presentations of a workspace, written as web pages by the cloud AI (or by Claude Code in
+ * the desktop apps) and published at a public link: WebPresentationsApi.kt of the Compose app.
+ * Premium, like the rest of the documents API.
+ */
+
+export const webPresentationSchema = z.object({
+  id: z.string(),
+  documentId: z.string(),
+  /** The folder whose documents menu shows it, "root" for the top level. */
+  folderId: z.string().default(ROOT_FOLDER_ID),
+  title: z.string(),
+  url: z.string(),
+  sizeBytes: z.number().default(0),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+  /** Whether the signed-in user marked it as a favorite (favorites are per person). */
+  favorite: z.boolean().default(false),
+});
+
+export type WebPresentation = z.infer<typeof webPresentationSchema>;
+
+const presentationsResponseSchema = z.object({
+  presentations: z.array(webPresentationSchema).default([]),
+});
+
+const presentationResponseSchema = z.object({
+  presentation: webPresentationSchema.nullish(),
+  error: z.string().nullish(),
+});
+
+/** The stages of a job, in order; done and failed are final. */
+export const JobStatus = {
+  QUEUED: "queued",
+  PLANNING: "planning",
+  WRITING: "writing",
+  CHECKING: "checking",
+  FIXING: "fixing",
+  PUBLISHING: "publishing",
+  DONE: "done",
+  FAILED: "failed",
+} as const;
+
+const jobSchema = z.object({
+  id: z.string(),
+  documentId: z.string(),
+  status: z.string(),
+  presentation: webPresentationSchema.nullish(),
+  error: z.string().nullish(),
+});
+
+export type PresentationJob = z.infer<typeof jobSchema>;
+
+const fieldSchema = z.object({ key: z.string(), text: z.string() });
+
+/** One slide of a presentation the cloud AI made: its id (`s1`) and its texts, in order. */
+const slideSchema = z.object({ id: z.string(), fields: z.array(fieldSchema).default([]) });
+
+export type SlideField = z.infer<typeof fieldSchema>;
+export type Slide = z.infer<typeof slideSchema>;
+
+const contentResponseSchema = z.object({
+  editable: z.boolean().default(false),
+  content: z.object({ slides: z.array(slideSchema).default([]) }).nullish(),
+  presentation: webPresentationSchema.nullish(),
+  error: z.string().nullish(),
+});
+
+/**
+ * A slide as "Update" sends it when slides were added or removed: a kept one by its id with all
+ * its texts, a new one with no id and how it should look.
+ */
+export type EditedSlide =
+  | { id: string; fields: SlideField[]; instruction?: undefined }
+  | { id?: undefined; fields?: undefined; instruction: string };
+
+function workspacePath(workspaceId: string): string {
+  return `/docs/workspace/${encodeURIComponent(workspaceId)}`;
+}
+
+function presentationPath(workspaceId: string, presentationId: string): string {
+  return `${workspacePath(workspaceId)}/web-presentation/${encodeURIComponent(presentationId)}`;
+}
+
+/** Every presentation of the workspace, for the documents menu. */
+export async function getPresentations(
+  workspaceId: string,
+  signal?: AbortSignal,
+): Promise<WebPresentation[]> {
+  const response = await api.get(
+    `${workspacePath(workspaceId)}/web-presentations`,
+    presentationsResponseSchema,
+    { signal },
+  );
+  return response.presentations;
+}
+
+/** Moves the presentation to [folderId] and/or sets the user's [favorite], without its page. */
+export async function updatePresentation(
+  workspaceId: string,
+  presentationId: string,
+  changes: { folderId?: string; favorite?: boolean },
+): Promise<void> {
+  await api.put(presentationPath(workspaceId, presentationId), changes, presentationResponseSchema);
+}
+
+/** Takes the page down: its link stops working. Already gone is as good as unpublished. */
+export async function unpublishPresentation(
+  workspaceId: string,
+  presentationId: string,
+): Promise<void> {
+  try {
+    await api.send("DELETE", presentationPath(workspaceId, presentationId));
+  } catch (error) {
+    if (error instanceof ApiError && error.isNotFound) return;
+    throw error;
+  }
+}
+
+export const NOT_FOUND = "The presentation was not found. It may have been unpublished.";
+const FAILED_LOAD = "The texts of the presentation could not be read. Please try again.";
+const FAILED_UPDATE = "The presentation could not be updated. Please try again.";
+
+/**
+ * The texts of a presentation, slide by slide; null when its page has none to edit (written by
+ * Claude Code, or made before editing existed).
+ */
+export async function getPresentationContent(
+  workspaceId: string,
+  presentationId: string,
+  signal?: AbortSignal,
+): Promise<Slide[] | null> {
+  try {
+    const response = await api.get(
+      `${presentationPath(workspaceId, presentationId)}/content`,
+      contentResponseSchema,
+      { signal },
+    );
+    return response.editable && response.content ? response.content.slides : null;
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    throw requestError(error, FAILED_LOAD);
+  }
+}
+
+/**
+ * Puts the texts in the page and republishes it at the same link. Only the texts may differ from
+ * what [getPresentationContent] read: the backend refuses any other change.
+ */
+export async function updatePresentationContent(
+  workspaceId: string,
+  presentationId: string,
+  slides: Slide[],
+): Promise<WebPresentation> {
+  let response: z.infer<typeof contentResponseSchema>;
+  try {
+    response = await api.put(
+      `${presentationPath(workspaceId, presentationId)}/content`,
+      { content: { slides } },
+      contentResponseSchema,
+    );
+  } catch (error) {
+    throw requestError(error, FAILED_UPDATE);
+  }
+  if (!response.presentation) throw new PresentationError(FAILED_UPDATE);
+  return response.presentation;
+}
+
+/**
+ * Every change of the edit screen with slides added or removed: [slides] is the presentation as
+ * it should end up. The cloud AI changes the page in the background and the backend republishes
+ * it at the same link once it checked the page has exactly these slides; this starts it and
+ * follows it like [generatePresentation].
+ */
+export async function editPresentationSlides(
+  workspaceId: string,
+  presentationId: string,
+  slides: EditedSlide[],
+  options: FollowOptions = {},
+): Promise<WebPresentation> {
+  let job: PresentationJob;
+  try {
+    job = await api.post(
+      `${presentationPath(workspaceId, presentationId)}/slides`,
+      { slides },
+      jobSchema,
+      { signal: options.signal },
+    );
+  } catch (error) {
+    throw requestError(error, FAILED_UPDATE);
+  }
+  return followJob(workspaceId, job, options);
+}
+
+/** What the dialog says while a job is at [status]: the same table as the Compose and Mac apps. */
+export function stageText(status: string): string {
+  switch (status) {
+    case JobStatus.QUEUED:
+      return "Starting…";
+    case JobStatus.PLANNING:
+      return "Planning the presentation…";
+    case JobStatus.WRITING:
+      return "Writing the page…";
+    case JobStatus.CHECKING:
+      return "Checking how it looks…";
+    case JobStatus.FIXING:
+      return "Fixing what didn't look right…";
+    case JobStatus.PUBLISHING:
+      return "Publishing…";
+    default:
+      return "Working…";
+  }
+}
+
+/** Why a presentation could not be made, in the words the other apps use. */
+export class PresentationError extends Error {
+  override readonly name = "PresentationError";
+
+  constructor(
+    message: string,
+    /** The account is not premium: the app shows its premium notice instead. */
+    readonly premiumRequired = false,
+  ) {
+    super(message);
+  }
+}
+
+const SOMETHING_WRONG = "Something went wrong. Please try again.";
+
+export type FollowOptions = {
+  onStage?: (status: string) => void;
+  signal?: AbortSignal;
+  pollIntervalMs?: number;
+  pollLimitMs?: number;
+  sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
+  now?: () => number;
+};
+
+export type GenerateOptions = FollowOptions & { folderId?: string };
+
+const POLL_INTERVAL_MS = 2_000;
+const POLL_LIMIT_MS = 6 * 60 * 1000;
+const MAX_POLL_FAILURES = 3;
+
+/**
+ * The cloud AI makes a presentation of the document as a web page and the backend publishes it,
+ * in the folder of the document unless [folderId] says otherwise. The document must be saved on
+ * the backend. The making runs in the background there: this starts it and follows it, telling
+ * each stage to [onStage], until the page is published. Aborting [signal] stops following; the
+ * job goes on, and its presentation shows in the documents menu once made.
+ */
+export async function generatePresentation(
+  workspaceId: string,
+  documentId: string,
+  { folderId, ...options }: GenerateOptions = {},
+): Promise<WebPresentation> {
+  let job: PresentationJob;
+  try {
+    job = await api.post(
+      `${workspacePath(workspaceId)}/document/${encodeURIComponent(documentId)}/web-presentations/generate`,
+      { folderId: folderId ?? null },
+      jobSchema,
+      { signal: options.signal },
+    );
+  } catch (error) {
+    throw startError(error);
+  }
+  return followJob(workspaceId, job, options);
+}
+
+/** Reads the job every [pollIntervalMs] until it ends, for at most [pollLimitMs]. */
+async function followJob(
+  workspaceId: string,
+  started: PresentationJob,
+  {
+    onStage = () => undefined,
+    signal,
+    pollIntervalMs = POLL_INTERVAL_MS,
+    pollLimitMs = POLL_LIMIT_MS,
+    sleep = wait,
+    now = Date.now,
+  }: FollowOptions,
+): Promise<WebPresentation> {
+  let job = started;
+  let lastStage: string | null = null;
+  let failures = 0;
+  const deadline = now() + pollLimitMs;
+
+  for (;;) {
+    if (job.status !== lastStage) {
+      lastStage = job.status;
+      onStage(job.status);
+    }
+    if (job.status === JobStatus.DONE) {
+      if (!job.presentation) throw new PresentationError(SOMETHING_WRONG);
+      return job.presentation;
+    }
+    if (job.status === JobStatus.FAILED) {
+      throw new PresentationError(
+        job.error ?? "The AI could not make the presentation. Please try again.",
+      );
+    }
+    if (now() >= deadline) {
+      throw new PresentationError(
+        "The presentation is taking too long. It will show in the documents menu if it finishes.",
+      );
+    }
+
+    await sleep(pollIntervalMs, signal);
+
+    const read = await readJob(workspaceId, job.id, signal);
+    if (read === null) {
+      failures++;
+      if (failures >= MAX_POLL_FAILURES) {
+        throw new PresentationError("The connection was lost. Please try again.");
+      }
+    } else {
+      failures = 0;
+      job = read;
+    }
+  }
+}
+
+/** The job as the backend has it now; null when asking again may work (offline, a 5xx). */
+async function readJob(
+  workspaceId: string,
+  jobId: string,
+  signal?: AbortSignal,
+): Promise<PresentationJob | null> {
+  try {
+    return await api.get(
+      `${workspacePath(workspaceId)}/web-presentation-job/${encodeURIComponent(jobId)}`,
+      jobSchema,
+      { signal },
+    );
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    if (error instanceof ApiError) {
+      if (error.isNotFound) {
+        throw new PresentationError("The presentation could not be found. Please try again.");
+      }
+      if (error.isForbidden) throw premiumError();
+      // Like the other apps: a 4xx won't get better by asking again, a 5xx may.
+      if (error.status < 500) throw new PresentationError(error.message || SOMETHING_WRONG);
+      return null;
+    }
+    if (error instanceof NetworkError) return null;
+    return null;
+  }
+}
+
+function startError(error: unknown): unknown {
+  if (!(error instanceof ApiError)) {
+    if (error instanceof NetworkError) {
+      return new PresentationError("The connection was lost. Please try again.");
+    }
+    return error;
+  }
+  if (error.isForbidden) return premiumError();
+  if (error.status === 503) {
+    return new PresentationError(errorField(error) ?? "The cloud AI is not available right now.");
+  }
+  if (error.isNotFound) {
+    return new PresentationError(
+      errorField(error) ?? "The document is not saved yet. Please try again in a moment.",
+    );
+  }
+  return new PresentationError(errorField(error) ?? SOMETHING_WRONG);
+}
+
+/** The error of a request about one presentation: its content, its slides. */
+function requestError(error: unknown, fallback: string): unknown {
+  if (error instanceof ApiError) {
+    if (error.isNotFound) return new PresentationError(NOT_FOUND);
+    if (error.isForbidden) return premiumError();
+    if (error.status === 503) {
+      return new PresentationError(errorField(error) ?? "The cloud AI is not available right now.");
+    }
+    return new PresentationError(errorField(error) ?? fallback);
+  }
+  if (error instanceof NetworkError) {
+    return new PresentationError("The connection was lost. Please try again.");
+  }
+  return error;
+}
+
+function premiumError(): PresentationError {
+  return new PresentationError(
+    "Publishing presentations needs a premium account in an online workspace.",
+    true,
+  );
+}
+
+/** The `error` the backend wrote in the body, when it wrote one. */
+function errorField(error: ApiError): string | null {
+  try {
+    const body = JSON.parse(error.body) as { error?: unknown };
+    return typeof body.error === "string" && body.error.trim() !== "" ? body.error : null;
+  } catch {
+    return null;
+  }
+}
+
+function wait(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(signal.reason as Error);
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal?.reason as Error);
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}

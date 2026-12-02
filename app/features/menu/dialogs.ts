@@ -1,6 +1,7 @@
 import { create } from "zustand";
 
 import type { Document, Folder } from "~/core/models";
+import type { WebPresentation } from "~/features/presentations/api";
 
 import type { MenuEntry } from "./model";
 
@@ -13,6 +14,8 @@ export type MenuDialog =
   | { type: "editFolder"; folder: Folder }
   | { type: "icon"; document: Document }
   | { type: "delete"; entries: MenuEntry[] }
+  /** The texts and slides of a presentation the cloud AI made. */
+  | { type: "editPresentation"; presentation: WebPresentation }
   /** [onMoved] is told the folder the entries are in, once moved and after an undo. */
   | { type: "move"; entries: MenuEntry[]; onMoved?: (folderId: string) => void };
 

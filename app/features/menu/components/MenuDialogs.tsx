@@ -6,6 +6,7 @@ import { useLocation, useNavigate } from "react-router";
 import { t } from "~/core/i18n";
 import { type Document, type Folder, type Icon, ROOT_FOLDER_ID } from "~/core/models";
 import { Button, Dialog, Spinner, TextField } from "~/core/ui";
+import { PresentationEditDialog } from "~/features/presentations/components/PresentationEditDialog";
 import { useWorkspace } from "~/features/workspaces/WorkspaceContext";
 
 import { useMenuActions } from "../actions";
@@ -32,6 +33,14 @@ export function MenuDialogs() {
       return <DeleteDialog entries={dialog.entries} onClose={close} />;
     case "move":
       return <MoveDialog entries={dialog.entries} onMoved={dialog.onMoved} onClose={close} />;
+    case "editPresentation":
+      return (
+        <PresentationEditDialog
+          key={dialog.presentation.id}
+          presentation={dialog.presentation}
+          onClose={close}
+        />
+      );
     default:
       return null;
   }
@@ -119,6 +128,9 @@ function DeleteDialog({ entries, onClose }: { entries: MenuEntry[]; onClose: () 
   const navigate = useNavigate();
   const location = useLocation();
   const hasFolders = entries.some((entry) => entry.kind === "folder");
+  const presentations = entries.filter((entry) => entry.kind === "presentation").length;
+  // Presentations alone are unpublished, not deleted: the words say so.
+  const onlyPresentations = presentations === entries.length;
 
   const confirm = () => {
     remove.mutate(entries);
@@ -137,8 +149,12 @@ function DeleteDialog({ entries, onClose }: { entries: MenuEntry[]; onClose: () 
       onClose={onClose}
       title={
         entries.length === 1
-          ? t("deleteItemTitle", { title: displayTitle(entries[0]!) })
-          : t("deleteItemsTitle", { count: entries.length })
+          ? t(onlyPresentations ? "unpublishItemTitle" : "deleteItemTitle", {
+              title: displayTitle(entries[0]!),
+            })
+          : t(onlyPresentations ? "unpublishItemsTitle" : "deleteItemsTitle", {
+              count: entries.length,
+            })
       }
       actions={
         <>
@@ -146,7 +162,7 @@ function DeleteDialog({ entries, onClose }: { entries: MenuEntry[]; onClose: () 
             {t("cancel")}
           </Button>
           <Button variant="danger" onClick={confirm}>
-            {t("delete")}
+            {onlyPresentations ? t("unpublish") : t("delete")}
           </Button>
         </>
       }
@@ -163,6 +179,11 @@ function DeleteDialog({ entries, onClose }: { entries: MenuEntry[]; onClose: () 
           </>
         )}
         {hasFolders && <p className="text-sm text-error">{t("deleteFoldersWarning")}</p>}
+        {presentations > 0 && (
+          <p className="text-sm text-text-light">
+            {presentations === 1 ? t("unpublishWarning") : t("unpublishPresentationsWarning")}
+          </p>
+        )}
       </div>
     </Dialog>
   );
