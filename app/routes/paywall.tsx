@@ -10,6 +10,7 @@ import {
   billingPricesQuery,
   browser,
   checkoutReturn,
+  chosenCurrency,
   CONFIRM_INTERVAL_MS,
   CONFIRM_TIMEOUT_MS,
   createCheckout,
@@ -50,7 +51,8 @@ export async function clientLoader() {
 /**
  * Shown to a signed-in user without a subscription: the cloud account needs one. Subscribe
  * goes to Stripe Checkout, in the currency picked here (the prices come from Stripe; the backend
- * suggests the currency from the browser languages), which sends the user back here with `?checkout=success` or
+ * suggests the currency from the browser languages), which sends the user back here with
+ * `?checkout=success` or
  * `?checkout=cancel`. Nothing here lets the user in unless the backend says the subscription
  * is there: after a payment the page waits for the Stripe webhook to have made it so.
  */
@@ -75,8 +77,7 @@ export default function Paywall() {
 
   const currencies = prices.data?.prices.map((each) => each.currency) ?? [];
   // The backend suggests the currency of the browser languages; the user may pick another.
-  const currency =
-    prices.data && (picked && currencies.includes(picked) ? picked : prices.data.suggestedCurrency);
+  const currency = chosenCurrency(prices.data, picked);
   // Written by the backend for the browser languages.
   const price = prices.data?.prices.find((each) => each.currency === currency)?.formatted ?? null;
 
@@ -245,6 +246,9 @@ function usePaymentConfirmation(paid: boolean): Confirmation {
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const deadline = Date.now() + CONFIRM_TIMEOUT_MS;
+    // The wait ends on time even while a request hangs (offline, retries); a premium answer
+    // that comes later still goes in.
+    const slow = setTimeout(() => setState("slow"), CONFIRM_TIMEOUT_MS);
 
     const ask = async () => {
       const answer = await recheckSubscription().catch(() => null);
@@ -253,6 +257,7 @@ function usePaymentConfirmation(paid: boolean): Confirmation {
       if (answer?.premium) {
         void navigate(paths.start, { replace: true });
       } else if (Date.now() + CONFIRM_INTERVAL_MS > deadline) {
+        clearTimeout(slow);
         setState("slow");
       } else {
         timer = setTimeout(() => void ask(), CONFIRM_INTERVAL_MS);
@@ -264,6 +269,7 @@ function usePaymentConfirmation(paid: boolean): Confirmation {
     return () => {
       stopped = true;
       clearTimeout(timer);
+      clearTimeout(slow);
     };
   }, [paid, navigate]);
 

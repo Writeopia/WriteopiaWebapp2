@@ -1,7 +1,7 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 import { createRoutesStub, useLocation } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -274,6 +274,31 @@ describe("Paying with Stripe", () => {
     expect(screen.queryByRole("group", { name: "Currency" })).not.toBeInTheDocument();
   });
 
+  it("keeps the locked currency for the next try when the prices can't be read", async () => {
+    backend({ premium: () => false });
+    const sent: string[] = [];
+    server.use(
+      http.get(apiUrl("/billing/prices"), () => new HttpResponse(null, { status: 503 })),
+      http.post(apiUrl("/billing/checkout"), async ({ request }) => {
+        sent.push(await request.text());
+        return sent.length === 1
+          ? HttpResponse.json({ currency: "EUR" }, { status: 422 })
+          : HttpResponse.json({ url: CHECKOUT_URL });
+      }),
+    );
+    const open = stubBrowser();
+    renderFlow(paths.paywall);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Subscribe" }));
+    await screen.findByText(
+      "Your account already pays in EUR, so the subscription is shown in EUR.",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Subscribe" }));
+
+    await waitFor(() => expect(open).toHaveBeenCalledWith(CHECKOUT_URL));
+    expect(sent).toEqual(["", JSON.stringify({ currency: "EUR" })]);
+  });
+
   it("says when the payment page could not be opened", async () => {
     backend({ premium: () => false });
     server.use(
@@ -346,6 +371,25 @@ describe("Paying with Stripe", () => {
     ).toBeVisible();
     expect(screen.getByRole("button", { name: "I've subscribed – check again" })).toBeEnabled();
     expect(screen.queryByText(/^at /)).not.toBeInTheDocument();
+  });
+
+  it("stops waiting on time even when the backend does not answer", async () => {
+    let asked = 0;
+    backend({ premium: () => false });
+    server.use(
+      http.get(apiUrl("/auth/subscription"), async () => {
+        // The page asks once; the confirmation then hangs.
+        if (++asked > 1) await delay("infinite");
+        return HttpResponse.json(aSubscription(false));
+      }),
+    );
+    renderFlow(`${paths.paywall}?checkout=success`);
+
+    expect(
+      await screen.findByText(
+        "Your payment is still being confirmed. This can take a minute: check again shortly.",
+      ),
+    ).toBeVisible();
   });
 
   it("back from a cancelled payment, says so and stays", async () => {

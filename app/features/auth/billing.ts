@@ -33,6 +33,24 @@ export type BillingPrices = z.infer<typeof billingPricesSchema>;
 /** The monthly price in one currency. */
 export type BillingPrice = BillingPrices["prices"][number];
 
+/**
+ * The currency to pay in: the one the user picked (or the one Stripe locked them in), else the
+ * one the backend suggested; only a currency with a price, when the prices are known. Without
+ * prices, the picked one still goes to checkout, so a locked currency (422) is not lost; with
+ * none, checkout uses the default currency.
+ */
+export function chosenCurrency(
+  prices: BillingPrices | undefined,
+  picked: string | null,
+): string | undefined {
+  if (!prices) return picked ?? undefined;
+
+  const listed = prices.prices.map((each) => each.currency);
+  return [picked, prices.suggestedCurrency, prices.defaultCurrency, listed[0]].find(
+    (each): each is string => !!each && listed.includes(each),
+  );
+}
+
 /** The languages of the browser, most preferred first, such as "pt-BR". */
 function browserLanguages(): readonly string[] {
   return typeof navigator === "undefined" ? [] : (navigator.languages ?? []);

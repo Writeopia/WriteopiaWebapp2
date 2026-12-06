@@ -236,13 +236,17 @@ Gateway, like `media`. The rollout steps are in `db-migrations/billing/README.md
     primary **Subscribe for R$24.90 per month** button calls `createCheckout(currency)`, then
     `window.location.assign(url)`. "Check again" becomes secondary.
   - Without prices (Stripe unreachable), the button reads "Subscribe" and checkout uses the
-    default currency.
+    default currency, or the currency of a `422`. A suggested currency without a price falls
+    back to the default currency, then to the first one listed.
   - `422` (paid before in another currency): switch the picker to that currency and say why.
   - `?checkout=success`: show "Confirming your payment…" and call `recheckSubscription` every
     2 s for up to 30 s, then go to the app. If it is still not premium, show a message with
     "Check again".
   - `?checkout=cancel`: a neutral "Payment cancelled" line.
-  - `409` from checkout (already premium): recheck, then go to the app.
+  - `409` from checkout (already premium): recheck. Premium: go to the app. Not premium (the
+    subscription ended in between): stay, with the "not subscribed yet" message and "Check
+    again", like the success return.
+  - A premium recheck makes the cached user stale, so the app shows the new tier.
 - Settings → Account (`08-settings.md`):
   - **Manage subscription** for premium users opens the portal. A `404` (premium not bought on
     the web) says it can't be managed here.
@@ -260,7 +264,12 @@ Gateway, like `media`. The rollout steps are in `db-migrations/billing/README.md
 - Test cards:
   - `4242 4242 4242 4242` succeeds.
   - `4000 0025 0000 3155` asks for 3-D Secure.
-  - `4000 0000 0000 0341` is accepted, then declined at renewal.
+  - `4000 0000 0000 0341` can be saved but every charge on it is declined, so it can't start a
+    subscription. To test a failed renewal: subscribe with `4242…` on a customer in a
+    [test clock](https://docs.stripe.com/billing/testing/test-clocks), switch the payment
+    method to `…0341` in the Customer Portal, then advance the clock past the renewal date. The
+    subscription turns `past_due` (still premium), then `unpaid` or `canceled` per the retry
+    settings.
 - Then use the staging environment with Stripe test keys, then switch to live keys and the
   live webhook.
 

@@ -163,6 +163,7 @@ Legend: **M#** is the milestone the feature lands in.
 - [x] Backend modules `core/billing` (Stripe logic, webhook) and `micro/billing` (Cloud Run service) (M10)
 - [x] Infrastructure: Cloud Run service, secrets, API Gateway paths, migration (M10)
 - [x] Paywall Subscribe button with Stripe Checkout, and Manage subscription in settings (M10)
+- [ ] Stripe setup: product, prices, portal and webhook in test mode, then in live mode (M10)
 
 ## Milestones
 

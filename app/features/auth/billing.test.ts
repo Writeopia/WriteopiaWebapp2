@@ -5,7 +5,26 @@ import { ApiError } from "~/core/api";
 
 import { apiUrl, billingPrices } from "../../../test/msw/handlers";
 import { server } from "../../../test/msw/server";
-import { getBillingPrices, lockedCurrency } from "./billing";
+import { chosenCurrency, getBillingPrices, lockedCurrency } from "./billing";
+
+describe("chosenCurrency", () => {
+  it("is the one picked, else the suggested one, among those with a price", () => {
+    expect(chosenCurrency(billingPrices("BRL"), null)).toBe("BRL");
+    expect(chosenCurrency(billingPrices("BRL"), "EUR")).toBe("EUR");
+    expect(chosenCurrency(billingPrices("BRL"), "JPY")).toBe("BRL");
+  });
+
+  it("never a suggestion without a price", () => {
+    expect(chosenCurrency(billingPrices("JPY"), null)).toBe("USD");
+    const noDefault = { ...billingPrices("JPY"), defaultCurrency: "GBP" };
+    expect(chosenCurrency(noDefault, null)).toBe("BRL");
+  });
+
+  it("keeps the one picked without prices, so a locked currency is not lost", () => {
+    expect(chosenCurrency(undefined, "EUR")).toBe("EUR");
+    expect(chosenCurrency(undefined, null)).toBeUndefined();
+  });
+});
 
 describe("getBillingPrices", () => {
   it("sends the browser languages, and reads the currency the backend suggests", async () => {
