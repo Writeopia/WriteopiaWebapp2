@@ -2,11 +2,12 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { useLocation } from "react-router";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { DocumentTag, WorkspaceUser } from "~/core/models";
 import { readPreference } from "~/core/storage";
 import { ACCENT_COLOR_KEY, COLOR_THEME_KEY } from "~/core/theme/theme";
+import { browser } from "~/features/auth/billing";
 import { paths } from "~/features/auth/session";
 
 import { aUser, aWorkspace, WORKSPACE_ID } from "../../../test/fixtures";
@@ -141,6 +142,36 @@ describe("the account section", () => {
       "href",
       paths.resetPassword,
     );
+  });
+
+  describe("the subscription", () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it("opens the Stripe Customer Portal", async () => {
+      const url = "https://billing.stripe.com/p/session/test_123";
+      server.use(http.post(apiUrl("/billing/portal"), () => HttpResponse.json({ url })));
+      const open = vi.spyOn(browser, "open").mockImplementation(() => undefined);
+      renderSettings();
+
+      await userEvent.click(within(dialog()).getByRole("button", { name: "Manage subscription" }));
+
+      await waitFor(() => expect(open).toHaveBeenCalledWith(url));
+    });
+
+    it("says when the subscription was not bought on the web", async () => {
+      server.use(
+        http.post(apiUrl("/billing/portal"), () => new HttpResponse(null, { status: 404 })),
+      );
+      renderSettings();
+
+      await userEvent.click(within(dialog()).getByRole("button", { name: "Manage subscription" }));
+
+      expect(await within(dialog()).findByRole("alert")).toHaveTextContent(
+        "This subscription was not bought on the web, so it can't be managed here.",
+      );
+    });
   });
 
   it("starts the export of the chosen workspace", async () => {

@@ -17,8 +17,6 @@ describe("getSubscription", () => {
     expect(await getSubscription()).toEqual({
       premium: false,
       tier: "FREE",
-      monthlyPriceCents: 499,
-      currency: "USD",
     });
   });
 
@@ -30,38 +28,31 @@ describe("getSubscription", () => {
     expect((await getSubscription()).premium).toBe(true);
   });
 
-  it("reads an answer without a price", async () => {
-    server.use(
-      http.get(apiUrl("/auth/subscription"), () =>
-        HttpResponse.json({ premium: false, tier: "FREE" }),
-      ),
-    );
-
-    const subscription = await getSubscription();
-    expect(subscription.premium).toBe(false);
-    expect(formatMonthlyPrice(subscription)).toBeNull();
-  });
-
   it("fails without a session", async () => {
     await expect(getSubscription()).rejects.toBeInstanceOf(ApiError);
   });
 });
 
 describe("formatMonthlyPrice", () => {
-  it("writes the price in the currency, from cents", () => {
-    expect(formatMonthlyPrice({ monthlyPriceCents: 499, currency: "USD" }, "en-US")).toBe("$4.99");
-    expect(formatMonthlyPrice({ monthlyPriceCents: 1000, currency: "EUR" }, "de-DE")).toBe(
-      "10,00 €",
+  it("writes the Stripe price in its currency, from the minor unit", () => {
+    expect(formatMonthlyPrice({ monthlyAmountCents: 499, currency: "USD" }, "en-US")).toBe("$4.99");
+    expect(formatMonthlyPrice({ monthlyAmountCents: 1000, currency: "EUR" }, "de-DE")).toBe(
+      "10,00\u00a0€",
+    );
+    expect(formatMonthlyPrice({ monthlyAmountCents: 2490, currency: "BRL" }, "pt-BR")).toBe(
+      "R$\u00a024,90",
     );
   });
 
-  it("has no price while there is no answer, or an incomplete one", () => {
-    expect(formatMonthlyPrice(undefined)).toBeNull();
-    expect(formatMonthlyPrice({ monthlyPriceCents: null, currency: "USD" })).toBeNull();
-    expect(formatMonthlyPrice({ monthlyPriceCents: 499, currency: null })).toBeNull();
+  it("divides by the decimals of the currency", () => {
+    expect(formatMonthlyPrice({ monthlyAmountCents: 500, currency: "JPY" }, "en-US")).toBe("¥500");
+    expect(formatMonthlyPrice({ monthlyAmountCents: 1500, currency: "KWD" }, "en-US")).toBe(
+      "KWD\u00a01.500",
+    );
   });
 
-  it("has no price for a currency it does not know", () => {
-    expect(formatMonthlyPrice({ monthlyPriceCents: 499, currency: "not a code" })).toBeNull();
+  it("has no price without one, or for a currency it does not know", () => {
+    expect(formatMonthlyPrice(undefined)).toBeNull();
+    expect(formatMonthlyPrice({ monthlyAmountCents: 499, currency: "not a code" })).toBeNull();
   });
 });

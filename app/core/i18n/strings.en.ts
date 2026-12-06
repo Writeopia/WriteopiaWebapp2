@@ -125,6 +125,16 @@ export const en = {
   paywallBenefitBackup: "Safe in the cloud",
   paywallBenefitBackupDescription:
     "Your documents are backed up, so nothing is lost with a device.",
+  paywallSubscribe: "Subscribe",
+  paywallSubscribeWithPrice: "Subscribe for {price} per month",
+  paywallCurrency: "Currency",
+  paywallCurrencyLocked:
+    "Your account already pays in {currency}, so the subscription is shown in {currency}.",
+  paywallCheckoutFailed: "Could not open the payment page. Please try again.",
+  paywallCheckoutCancelled: "The payment was cancelled. You can subscribe whenever you like.",
+  paywallConfirming: "Confirming your payment…",
+  paywallConfirmSlow:
+    "Your payment is still being confirmed. This can take a minute: check again shortly.",
   paywallCheckAgain: "I've subscribed – check again",
   paywallNotSubscribed: "We couldn't find a subscription for this account yet.",
   paywallCheckFailed: "Could not check your subscription. Please try again.",
@@ -141,6 +151,10 @@ export const en = {
   accountDeletionStartedDescription:
     "We have started deleting your account and all your notes. This may take a few minutes. You can safely log out now.",
   account: "Account: {name} - {tier}",
+  manageSubscription: "Manage subscription",
+  manageSubscriptionFailed: "Could not open the subscription page. Please try again.",
+  manageSubscriptionNotHere:
+    "This subscription was not bought on the web, so it can't be managed here.",
 
   // Shell
   search: "Search",

@@ -15,20 +15,28 @@ export const handlers = [
   http.get(apiUrl("/auth/session/status"), () => HttpResponse.json({ authenticated: false })),
   http.get(apiUrl("/auth/user/current"), () => new HttpResponse("Unauthorized", { status: 401 })),
   http.get(apiUrl("/auth/subscription"), () => new HttpResponse("Unauthorized", { status: 401 })),
+  http.get(apiUrl("/billing/prices"), () => HttpResponse.json(billingPrices())),
   http.post(
     apiUrl("/auth/refresh/web"),
     () => new HttpResponse("No refresh token", { status: 401 }),
   ),
 ];
 
+/** What GET /billing/prices answers: the Stripe price in three currencies, USD by default. */
+export function billingPrices() {
+  return {
+    defaultCurrency: "USD",
+    prices: [
+      { currency: "BRL", monthlyAmountCents: 2490 },
+      { currency: "EUR", monthlyAmountCents: 499 },
+      { currency: "USD", monthlyAmountCents: 499 },
+    ],
+  };
+}
+
 /** What GET /auth/subscription answers; premium unless a test says otherwise. */
 export function aSubscription(premium = true) {
-  return {
-    premium,
-    tier: premium ? "PREMIUM" : "FREE",
-    monthlyPriceCents: 499,
-    currency: "USD",
-  };
+  return { premium, tier: premium ? "PREMIUM" : "FREE" };
 }
 
 /** Answers the subscription of the signed-in user, to pass to server.use(...). */

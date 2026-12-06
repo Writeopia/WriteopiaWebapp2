@@ -2,8 +2,10 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 
+import { ApiError } from "~/core/api";
 import { t } from "~/core/i18n";
 import { Button, buttonClasses, Dialog, Spinner, TextField } from "~/core/ui";
+import { browser, createBillingPortal } from "~/features/auth/billing";
 import { clearSession, paths } from "~/features/auth/session";
 import { useLogout } from "~/features/auth/useLogout";
 import { workspacesQuery } from "~/features/workspaces/api";
@@ -33,6 +35,7 @@ export function AccountSection() {
             {t("logout")}
           </Button>
         </div>
+        {user.tier === "PREMIUM" && <ManageSubscription />}
       </SettingsGroup>
 
       <SettingsGroup title={t("exportSection")}>
@@ -55,6 +58,35 @@ export function AccountSection() {
           <Spinner label={t("signingOut")} />
           <span>{t("signingOut")}</span>
         </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Opens the Stripe Customer Portal: cancel, change the card, see the invoices. A subscription
+ * not paid with Stripe (from the apps, or given by hand) has no portal: the backend says 404.
+ */
+function ManageSubscription() {
+  const portal = useMutation({
+    mutationFn: createBillingPortal,
+    onSuccess: (url) => browser.open(url),
+  });
+  const notHere = portal.error instanceof ApiError && portal.error.isNotFound;
+
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <Button
+        variant="secondary"
+        loading={portal.isPending || portal.isSuccess}
+        onClick={() => portal.mutate()}
+      >
+        {t("manageSubscription")}
+      </Button>
+      {portal.isError && (
+        <p role="alert" className="text-sm text-error">
+          {notHere ? t("manageSubscriptionNotHere") : t("manageSubscriptionFailed")}
+        </p>
       )}
     </div>
   );

@@ -37,11 +37,9 @@ const legalDocumentSchema = z.object({
 export const subscriptionSchema = z.object({
   premium: z.boolean(),
   tier: tierSchema,
-  monthlyPriceCents: z.number().nullish(),
-  currency: z.string().nullish(),
 });
 
-/** Whether the account may use the cloud, and what the subscription costs. */
+/** Whether the account may use the cloud. What it costs: `getBillingPrices` (from Stripe). */
 export type Subscription = z.infer<typeof subscriptionSchema>;
 
 export type LegalDocument = z.infer<typeof legalDocumentSchema>;
