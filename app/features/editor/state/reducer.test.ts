@@ -355,6 +355,128 @@ describe("Backspace at the start", () => {
   });
 });
 
+describe("depth", () => {
+  const depth = (state: EditorState, id: string) => block(state, id).depth ?? 0;
+
+  it("Tab moves the block one level right, at most two", () => {
+    let state = editor({ text: "a" });
+    state = run(state, { type: "changeDepth", id: "s1", delta: 1 });
+    expect(depth(state, "s1")).toBe(1);
+    state = run(state, { type: "changeDepth", id: "s1", delta: 1 });
+    expect(depth(state, "s1")).toBe(2);
+    expect(run(state, { type: "changeDepth", id: "s1", delta: 1 })).toBe(state);
+  });
+
+  it("Shift+Tab moves it back, never below zero, and leaves no depth at zero", () => {
+    let state = editor({ text: "a", depth: 2 });
+    state = run(state, { type: "changeDepth", id: "s1", delta: -1 });
+    expect(depth(state, "s1")).toBe(1);
+    state = run(state, { type: "changeDepth", id: "s1", delta: -1 });
+    expect(block(state, "s1")).not.toHaveProperty("depth");
+    expect(run(state, { type: "changeDepth", id: "s1", delta: -1 })).toBe(state);
+  });
+
+  it("moves any kind of block, keeping its type and text", () => {
+    const state = run(editor({ type: StoryTypes.CHECK_ITEM, text: "milk", checked: true }), {
+      type: "changeDepth",
+      id: "s1",
+      delta: 1,
+    });
+    expect(block(state, "s1")).toMatchObject({
+      type: StoryTypes.CHECK_ITEM,
+      text: "milk",
+      checked: true,
+      depth: 1,
+    });
+    expect(state.lastEdit).toEqual({ kind: "structure" });
+  });
+
+  it("never moves the title", () => {
+    const state = editor({ text: "a" });
+    expect(run(state, { type: "changeDepth", id: "title", delta: 1 })).toBe(state);
+  });
+
+  it("without an id moves the selected blocks, or else the focused one", () => {
+    const base = editor({ text: "a" }, { text: "b" }, { text: "c" });
+    const selected = run(
+      base,
+      { type: "select", ids: ["s1", "s3"] },
+      { type: "changeDepth", delta: 1 },
+    );
+    expect(["s1", "s2", "s3"].map((id) => depth(selected, id))).toEqual([1, 0, 1]);
+
+    const focused = run(
+      base,
+      { type: "focus", focus: { id: "s2", start: 0, end: 0 } },
+      { type: "changeDepth", delta: 1 },
+    );
+    expect(["s1", "s2", "s3"].map((id) => depth(focused, id))).toEqual([0, 1, 0]);
+  });
+
+  it("is refused on a locked document", () => {
+    const state = run(editor({ text: "a" }), { type: "setReadOnly", readOnly: true });
+    expect(run(state, { type: "changeDepth", id: "s1", delta: 1 })).toBe(state);
+  });
+
+  it("Backspace at the start of an indented block lowers it before anything else", () => {
+    const list = editor(
+      { type: StoryTypes.UNORDERED_LIST_ITEM, text: "a", depth: 2 },
+      { text: "b" },
+    );
+    let state = run(list, { type: "eraseAtStart", id: "s1" });
+    expect(block(state, "s1")).toMatchObject({ type: StoryTypes.UNORDERED_LIST_ITEM, depth: 1 });
+    state = run(state, { type: "eraseAtStart", id: "s1" });
+    expect(block(state, "s1").type).toEqual(StoryTypes.UNORDERED_LIST_ITEM);
+    expect(block(state, "s1")).not.toHaveProperty("depth");
+    // Then as before: the list item becomes a paragraph.
+    state = run(state, { type: "eraseAtStart", id: "s1" });
+    expect(block(state, "s1").type).toEqual(StoryTypes.TEXT);
+
+    const paragraph = run(editor({ text: "a" }, { text: "b", depth: 1 }), {
+      type: "eraseAtStart",
+      id: "s2",
+    });
+    expect(texts(paragraph)).toEqual(["Title", "a", "b"]);
+    expect(depth(paragraph, "s2")).toBe(0);
+  });
+
+  it("Enter gives the new block the depth of the one split", () => {
+    const state = run(editor({ type: StoryTypes.CHECK_ITEM, text: "milk", depth: 2 }), {
+      type: "split",
+      id: "s1",
+      start: 2,
+      end: 2,
+    });
+    const [, first, second] = ordered(state);
+    expect(first).toMatchObject({ text: "mi", depth: 2 });
+    expect(second).toMatchObject({ type: StoryTypes.CHECK_ITEM, text: "lk", depth: 2 });
+
+    const flat = run(editor({ text: "ab" }), { type: "split", id: "s1", start: 1, end: 1 });
+    expect(ordered(flat)[2]).not.toHaveProperty("depth");
+  });
+
+  it("lines broken by a paste keep the depth too", () => {
+    const state = run(editor({ text: "", depth: 1 }), {
+      type: "input",
+      id: "s1",
+      text: "a\nb\nc",
+      cursor: 5,
+    });
+    expect(ordered(state).map((b) => b.depth ?? 0)).toEqual([0, 1, 1, 1]);
+  });
+
+  it("goes to the saved steps only when it is not zero", () => {
+    const state = run(editor({ text: "a" }, { text: "b" }), {
+      type: "changeDepth",
+      id: "s2",
+      delta: 1,
+    });
+    const content = documentContent(state);
+    expect(content[1]).not.toHaveProperty("depth");
+    expect(content[2]).toMatchObject({ depth: 1 });
+  });
+});
+
 describe("Delete at the end", () => {
   it("brings the next paragraph in", () => {
     const state = run(editor({ text: "ab" }, { text: "cd" }), { type: "deleteAtEnd", id: "s1" });

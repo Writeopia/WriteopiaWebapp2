@@ -1,4 +1,13 @@
-import { type SpanInfo, Spans, type StoryStep, StoryTypes, type Tag, Tags } from "~/core/models";
+import {
+  depthOf,
+  type SpanInfo,
+  Spans,
+  type StoryStep,
+  StoryTypes,
+  type Tag,
+  Tags,
+  withDepth,
+} from "~/core/models";
 
 import { headingLevel, newBlock } from "./blocks";
 import type { Block } from "./types";
@@ -55,9 +64,9 @@ function line(step: StoryStep): string | null {
     case StoryTypes.TEXT.number:
       return heading + text;
     case StoryTypes.CHECK_ITEM.number:
-      return `${step.checked ? "[x]" : "[]"} ${text}`;
+      return `${listIndent(step)}${step.checked ? "[x]" : "[]"} ${text}`;
     case StoryTypes.UNORDERED_LIST_ITEM.number:
-      return `- ${text}`;
+      return `${listIndent(step)}- ${text}`;
     case StoryTypes.CODE_BLOCK.number:
       return "```\n" + (step.text ?? "") + "\n```";
     case StoryTypes.DIVIDER.number:
@@ -81,6 +90,11 @@ function line(step: StoryStep): string | null {
   }
 }
 
+/** Two spaces per level of depth: a nested list in Markdown. */
+function listIndent(step: StoryStep): string {
+  return "  ".repeat(depthOf(step));
+}
+
 export function toMarkdown(steps: readonly StoryStep[]): string {
   return steps
     .map(line)
@@ -91,16 +105,25 @@ export function toMarkdown(steps: readonly StoryStep[]): string {
 // ---------------------------------------------------------------------------------------------
 // From Markdown
 
-const LINE_PREFIXES: {
+type LinePrefix = {
   pattern: RegExp;
   block: (rest: string, match: RegExpMatchArray) => Block;
-}[] = [
+};
+
+const CHECK_ITEM_PREFIX: LinePrefix = {
+  pattern: /^(?:[-*] )?\[( |x|X)?\] ?(.*)$/,
+  block: (_, m) => withInline(StoryTypes.CHECK_ITEM, m[2]!, { checked: !!m[1]?.trim() }),
+};
+
+const LIST_ITEM_PREFIX: LinePrefix = {
+  pattern: /^[-*+] (.*)$/,
+  block: (_, m) => withInline(StoryTypes.UNORDERED_LIST_ITEM, m[1]!),
+};
+
+const LINE_PREFIXES: LinePrefix[] = [
   { pattern: /^(#{1,4}) (.*)$/, block: (_, m) => heading(m[1]!.length, m[2]!) },
-  {
-    pattern: /^(?:[-*] )?\[( |x|X)?\] ?(.*)$/,
-    block: (_, m) => withInline(StoryTypes.CHECK_ITEM, m[2]!, { checked: !!m[1]?.trim() }),
-  },
-  { pattern: /^[-*+] (.*)$/, block: (_, m) => withInline(StoryTypes.UNORDERED_LIST_ITEM, m[1]!) },
+  CHECK_ITEM_PREFIX,
+  LIST_ITEM_PREFIX,
   {
     pattern: /^(?:-{3,}|\*{3,}|_{3,})$/,
     block: () => newBlock(StoryTypes.DIVIDER, { text: null }),
@@ -149,6 +172,12 @@ export function parseMarkdown(markdown: string): Block[] {
       continue;
     }
 
+    const nested = nestedListItem(current);
+    if (nested) {
+      blocks.push(nested);
+      continue;
+    }
+
     const prefix = LINE_PREFIXES.map((entry) => ({
       entry,
       match: current.match(entry.pattern),
@@ -159,6 +188,23 @@ export function parseMarkdown(markdown: string): Block[] {
   }
 
   return blocks;
+}
+
+/**
+ * A list item or a checkbox written after spaces or tabs: an indented one, two spaces (or a
+ * tab) per level of depth. Null for any other line.
+ */
+function nestedListItem(current: string): Block | null {
+  const leading = /^[ \t]+/.exec(current)?.[0];
+  if (!leading) return null;
+  const rest = current.slice(leading.length);
+  for (const entry of [CHECK_ITEM_PREFIX, LIST_ITEM_PREFIX]) {
+    const match = rest.match(entry.pattern);
+    if (!match) continue;
+    const width = [...leading].reduce((sum, char) => sum + (char === "\t" ? 2 : 1), 0);
+    return withDepth(entry.block(rest, match), Math.floor(width / 2));
+  }
+  return null;
 }
 
 const INLINE =

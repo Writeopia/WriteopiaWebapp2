@@ -1,5 +1,7 @@
 import { generateId } from "~/core/id";
 import {
+  DEPTH_INDENT_PX,
+  depthOf,
   isStoryType,
   type StoryStep,
   type StoryType,
@@ -113,6 +115,11 @@ export function withTag(block: Block, tag: Tag, on: boolean): Block {
 export function withHeading(block: Block, tag: Tag | null): Block {
   const tags = block.tags.filter((info) => !isHeadingTag(info.tag));
   return { ...block, tags: tag ? [...tags, { tag, position: 0 }] : tags };
+}
+
+/** The space before a block for its depth, in pixels. */
+export function depthIndent(step: Pick<StoryStep, "depth">): number {
+  return depthOf(step) * DEPTH_INDENT_PX;
 }
 
 export function textOf(block: Pick<StoryStep, "text">): string {

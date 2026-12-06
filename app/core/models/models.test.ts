@@ -7,6 +7,7 @@ import documentFixture from "../../../test/fixtures/document-using-commands.json
 import legacySteps from "../../../test/fixtures/steps-legacy.json";
 import {
   argbToCss,
+  depthOf,
   documentSchema,
   folderContentsSchema,
   folderSchema,
@@ -18,6 +19,7 @@ import {
   StoryTypes,
   tagCarriesOver,
   userSchema,
+  withDepth,
   workspaceSchema,
 } from "./index";
 
@@ -146,6 +148,48 @@ describe("storyStepSchema", () => {
     expect(steps[0]).not.toHaveProperty("title");
     expect(steps[0]?.type.name).toBe("title");
     expect(steps[1]?.position).toBe(rankAt(1));
+  });
+
+  it("reads the depth, clamped to 0..2, and leaves it out at 0", () => {
+    const depth = (value: unknown, type: { name: string; number: number } = StoryTypes.TEXT) =>
+      storyStepSchema.parse({ id: "a", type, depth: value });
+
+    expect(depth(1).depth).toBe(1);
+    expect(depth(2).depth).toBe(2);
+    expect(depth(5).depth).toBe(2);
+    expect(depth(1.7).depth).toBe(1);
+    expect(depth("2").depth).toBeUndefined();
+    for (const value of [0, -1, null, undefined, Number.NaN]) {
+      expect(depth(value)).not.toHaveProperty("depth");
+    }
+    expect(storyStepSchema.parse({ id: "a", type: StoryTypes.TEXT })).not.toHaveProperty("depth");
+    // The title is never indented.
+    expect(depth(2, StoryTypes.TITLE)).not.toHaveProperty("depth");
+  });
+
+  it("sends the depth only when it is not 0", () => {
+    const wire = (value: unknown) =>
+      JSON.parse(
+        JSON.stringify(storyStepSchema.parse({ id: "a", type: StoryTypes.TEXT, depth: value })),
+      ) as Record<string, unknown>;
+
+    expect(wire(2).depth).toBe(2);
+    expect(wire(9).depth).toBe(2);
+    expect(wire(0)).not.toHaveProperty("depth");
+    expect(wire(undefined)).not.toHaveProperty("depth");
+    const indented = storyStepSchema.parse({ id: "a", type: StoryTypes.TEXT, depth: 1 });
+    expect(storyStepSchema.parse(JSON.parse(JSON.stringify(indented)))).toEqual(indented);
+  });
+
+  it("changes the depth with withDepth, dropping the key at 0", () => {
+    const step = { id: "a" } as { id: string; depth?: number };
+    expect(withDepth(step, 0)).toBe(step);
+    expect(withDepth(step, 1)).toEqual({ id: "a", depth: 1 });
+    expect(withDepth(step, 7)).toEqual({ id: "a", depth: 2 });
+    expect(withDepth({ id: "a", depth: 1 }, 0)).toEqual({ id: "a" });
+    expect(withDepth({ id: "a", depth: 1 }, -3)).not.toHaveProperty("depth");
+    expect(depthOf({ depth: 4 })).toBe(2);
+    expect(depthOf({})).toBe(0);
   });
 
   it("refuses a step without an id or a type", () => {

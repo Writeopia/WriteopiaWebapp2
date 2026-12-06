@@ -1,5 +1,6 @@
 import { generateId } from "~/core/id";
 import {
+  depthOf,
   type Document,
   isUiOnlyStoryType,
   type Span,
@@ -9,6 +10,7 @@ import {
   type Tag,
   tagCarriesOver,
   Tags,
+  withDepth,
 } from "~/core/models";
 import { RANK_FIRST, rankBefore, rankBetween } from "~/core/rank/rank";
 
@@ -68,6 +70,11 @@ export type Action =
   | { type: "toggleTag"; tag: Tag }
   | { type: "toggleHeading"; tag: Tag }
   | { type: "check"; id: string; checked: boolean }
+  /**
+   * Tab (+1) and Shift+Tab (-1): the indentation of the block with [id], or else of the
+   * selected blocks or the focused one. Never the title.
+   */
+  | { type: "changeDepth"; delta: number; id?: string }
   /**
    * Adds [blocks] after the block with [afterId] (the focused one when undefined, the end
    * when there is none). An empty paragraph there is replaced by them.
@@ -202,6 +209,8 @@ export function reducer(state: EditorState, action: Action): EditorState {
       );
     case "check":
       return replace(state, action.id, (block) => ({ ...block, checked: action.checked }), "line");
+    case "changeDepth":
+      return changeDepth(state, action.delta, action.id);
     case "insertBlocks":
       return insertBlocks(state, action.blocks, action.afterId, action.focusEnd ?? false);
     case "pasteBlocks":
@@ -451,7 +460,12 @@ function splitAtLineBreaks(
   target.blocks[position] = { ...block, text: lines[0]!.text, spans: lines[0]!.spans };
   const created = lines
     .slice(1)
-    .map((line) => newBlock(type, { text: line.text, spans: line.spans, tags: carried }));
+    .map((line) =>
+      withDepth(
+        newBlock(type, { text: line.text, spans: line.spans, tags: carried }),
+        depthOf(block),
+      ),
+    );
   placeAfter(target, position, created);
 
   // The caret goes to the line that holds it.
@@ -595,7 +609,7 @@ function split(state: EditorState, id: string, start: number, end: number): Edit
     spans: sliceSpans(spans, start, start + after.length),
     tags: block.tags.filter((info) => tagCarriesOver(info.tag)),
   });
-  placeAfter(target, position, [created]);
+  placeAfter(target, position, [withDepth(created, depthOf(block))]);
 
   return withPlacement(state, target, caretTo(state, created.id, 0));
 }
@@ -621,6 +635,10 @@ function eraseAtStart(state: EditorState, id: string): EditorState {
   if (!found || isTitle(found.block)) return state;
   const { block, position, index } = found;
 
+  // An indented block moves back to the left first, keeping its type and its text.
+  if (depthOf(block) > 0) {
+    return replace(state, id, (b) => withDepth(b, depthOf(b) - 1), "structure");
+  }
   if (isListLike(block) || isCodeBlock(block)) {
     return replace(state, id, (b) => withType(b, StoryTypes.TEXT), "structure");
   }
@@ -831,6 +849,14 @@ function toggleType(state: EditorState, type: StoryType): EditorState {
     const changed = withType(block, every ? StoryTypes.TEXT : type);
     return isListLike(changed) || isCodeBlock(changed) ? withHeading(changed, null) : changed;
   });
+}
+
+/** Tab and Shift+Tab: the blocks move one level of depth right or left, within 0..MAX_DEPTH. */
+function changeDepth(state: EditorState, delta: number, id: string | undefined): EditorState {
+  const shift = (block: Block) =>
+    isTitle(block) ? block : withDepth(block, depthOf(block) + delta);
+  if (id !== undefined) return replace(state, id, shift, "structure");
+  return mapTargets(state, shift);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1111,6 +1137,7 @@ export function contentOf(step: StoryStep) {
     step.decoration,
     step.documentLink,
     step.steps,
+    depthOf(step),
   ];
 }
 
