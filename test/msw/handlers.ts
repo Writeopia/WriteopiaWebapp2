@@ -23,9 +23,10 @@ export const handlers = [
 ];
 
 /** What GET /billing/prices answers: the Stripe price in three currencies, USD by default. */
-export function billingPrices() {
+export function billingPrices(suggestedCurrency = "USD") {
   return {
     defaultCurrency: "USD",
+    suggestedCurrency,
     prices: [
       { currency: "BRL", monthlyAmountCents: 2490 },
       { currency: "EUR", monthlyAmountCents: 499 },

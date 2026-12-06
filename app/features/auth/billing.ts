@@ -15,6 +15,8 @@ const billingUrlSchema = z.object({ url: stripeUrlSchema });
 
 const billingPricesSchema = z.object({
   defaultCurrency: z.string(),
+  /** The currency to show first, chosen by the backend from the languages sent. */
+  suggestedCurrency: z.string(),
   prices: z.array(z.object({ currency: z.string(), monthlyAmountCents: z.number() })),
 });
 
@@ -24,14 +26,26 @@ export type BillingPrices = z.infer<typeof billingPricesSchema>;
 /** The monthly price in one currency. */
 export type BillingPrice = BillingPrices["prices"][number];
 
-export function getBillingPrices(): Promise<BillingPrices> {
-  return api.get("/billing/prices", billingPricesSchema);
+/** The languages of the browser, most preferred first, such as "pt-BR". */
+function browserLanguages(): readonly string[] {
+  return typeof navigator === "undefined" ? [] : (navigator.languages ?? []);
+}
+
+/**
+ * The prices, and the currency to show first for [languages]: the backend chooses it, so the web
+ * and the apps always agree.
+ */
+export function getBillingPrices(
+  languages: readonly string[] = browserLanguages(),
+): Promise<BillingPrices> {
+  const query = languages.length > 0 ? { languages: languages.join(",") } : undefined;
+  return api.get("/billing/prices", billingPricesSchema, { query });
 }
 
 /** The backend keeps the Stripe price for 5 minutes too: no need to ask more often. */
 export const billingPricesQuery = {
   queryKey: ["billing", "prices"],
-  queryFn: getBillingPrices,
+  queryFn: () => getBillingPrices(),
   staleTime: 5 * 60_000,
 } as const;
 
@@ -57,91 +71,6 @@ export function lockedCurrency(error: unknown): string | null {
   } catch {
     return null;
   }
-}
-
-/** The countries that pay in euros (2026). */
-const EURO_REGIONS = new Set([
-  "AT",
-  "BE",
-  "BG",
-  "CY",
-  "DE",
-  "EE",
-  "ES",
-  "FI",
-  "FR",
-  "GR",
-  "HR",
-  "IE",
-  "IT",
-  "LT",
-  "LU",
-  "LV",
-  "MT",
-  "NL",
-  "PT",
-  "SI",
-  "SK",
-  "AD",
-  "MC",
-  "SM",
-  "VA",
-  "ME",
-  "XK",
-]);
-
-/** Languages spoken (almost) only in the euro area, for a browser language without a country. */
-const EURO_LANGUAGES = new Set([
-  "de",
-  "fr",
-  "it",
-  "nl",
-  "fi",
-  "el",
-  "sk",
-  "sl",
-  "et",
-  "lv",
-  "lt",
-  "ga",
-  "mt",
-  "hr",
-  "lb",
-]);
-
-/**
- * The currency to show first, guessed from the languages of the browser: Brazil pays in BRL,
- * the euro area in EUR, the rest in [fallback] (the default currency of the price). The first
- * language that names a country decides; one without a country counts only when it is spoken in
- * a single currency ("pt" is taken as Brazil). Only a currency in [available] is answered.
- */
-export function preferredCurrency(
-  available: readonly string[],
-  fallback: string,
-  languages: readonly string[] = typeof navigator === "undefined" ? [] : navigator.languages,
-): string {
-  const offered = (currency: string) => (available.includes(currency) ? currency : fallback);
-
-  for (const tag of languages) {
-    let locale: Intl.Locale;
-    try {
-      locale = new Intl.Locale(tag);
-    } catch {
-      continue;
-    }
-
-    const { language, region } = locale;
-    if (region) {
-      if (region === "BR") return offered("BRL");
-      if (EURO_REGIONS.has(region)) return offered("EUR");
-      if (region === "US") return offered("USD");
-      return fallback;
-    }
-    if (language === "pt") return offered("BRL");
-    if (EURO_LANGUAGES.has(language)) return offered("EUR");
-  }
-
-  return fallback;
 }
 
 /** The Stripe Customer Portal of the signed-in user. 404: no subscription paid with Stripe. */

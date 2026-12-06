@@ -95,13 +95,16 @@ Package `io.writeopia.api.core.billing`. Depends on `core:database`, `core:auth`
   one read. The auth service no longer has a price (`SubscriptionPlan` and
   `SUBSCRIPTION_MONTHLY_PRICE_CENTS` are gone, and `/api/auth/subscription` answers only
   `premium` and `tier`). The Compose and iOS paywalls read `GET /api/billing/prices` too, and
-  show the price in the currency of the device's country.
+  show the price in the currency the backend suggests for the device languages.
 - Checkout takes a currency. One the price is not sold in gets `400`. A customer who paid
   before in another currency gets `422` `{ "currency": "BRL" }`: Stripe keeps a customer in
   one currency.
 - Routes, as `Routing` extension functions for `micro/billing` to install:
-  - `GET /api/billing/prices`: public, returns
-    `{ "defaultCurrency": "USD", "prices": [{ "currency": "BRL", "monthlyAmountCents": 2490 }, …] }`.
+  - `GET /api/billing/prices?languages=pt-BR,en`: public, returns
+    `{ "defaultCurrency": "USD", "suggestedCurrency": "BRL", "prices": [{ "currency": "BRL", "monthlyAmountCents": 2490 }, …] }`.
+    `suggestedCurrency` comes from `LocaleCurrency` (`backend/core/locale`) for those
+    languages, the default currency without them. The languages are in the URL, not in
+    `Accept-Language`, so each list is its own cache entry (`max-age=300`).
   - `POST /api/billing/checkout`: signed in, body `{ "currency": "BRL" }` (optional), returns
     `{ "url": "…" }`.
   - `POST /api/billing/portal`: signed in, returns `{ "url": "…" }`.
@@ -219,13 +222,15 @@ Gateway, like `media`. The rollout steps are in `db-migrations/billing/README.md
 - `features/auth/billing.ts`:
   - `billingPricesQuery`: `GET /billing/prices`.
   - `createCheckout(currency)`: `POST /billing/checkout`.
-  - `preferredCurrency()`: the currency shown first, from the browser languages. A country
-    decides (BR → BRL, the euro area → EUR, any other → the default currency). A language
-    without a country counts only when it is spoken in one currency (`pt` → BRL, `fr` → EUR).
+  - The currency shown first is the backend's `suggestedCurrency`: `getBillingPrices` sends
+    the browser languages (`?languages=pt-BR,en`), and the backend chooses (`LocaleCurrency` in
+    `backend/core/locale`, shared by every app). A country decides (BR → BRL, the euro area →
+    EUR, any other → the default currency); a language without a country counts only when it is
+    spoken in one currency (`pt` → BRL, `fr` → EUR).
   - `createBillingPortal()`: `POST /billing/portal`.
   - Both parse `{ url }` with zod, and accept only an `https` URL on `stripe.com`.
 - `routes/paywall.tsx`:
-  - The price comes from `GET /billing/prices`. A USD / EUR / BRL picker switches it, and the
+  - The price comes from `GET /billing/prices`, in the suggested currency. A USD / EUR / BRL picker switches it, and the
     primary **Subscribe for R$24.90 per month** button calls `createCheckout(currency)`, then
     `window.location.assign(url)`. "Check again" becomes secondary.
   - Without prices (Stripe unreachable), the button reads "Subscribe" and checkout uses the

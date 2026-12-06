@@ -12,7 +12,7 @@ import { APPS_DOWNLOAD_URL } from "~/features/auth/paywall";
 import { paths } from "~/features/auth/session";
 
 import { aUser, aWorkspace } from "../../test/fixtures";
-import { apiUrl, aSubscription, signedIn } from "../../test/msw/handlers";
+import { apiUrl, aSubscription, billingPrices, signedIn } from "../../test/msw/handlers";
 import { server } from "../../test/msw/server";
 import Login from "./auth/login";
 import Paywall, { clientLoader as paywallLoader } from "./paywall";
@@ -185,6 +185,19 @@ describe("Paying with Stripe", () => {
     await userEvent.click(await screen.findByRole("button", { name: SUBSCRIBE }));
 
     await waitFor(() => expect(open).toHaveBeenCalledWith(CHECKOUT_URL));
+  });
+
+  it("starts on the currency the backend suggests for the browser languages", async () => {
+    backend({ premium: () => false });
+    server.use(http.get(apiUrl("/billing/prices"), () => HttpResponse.json(billingPrices("BRL"))));
+    renderFlow(paths.paywall);
+
+    const currencies = await screen.findByRole("group", { name: "Currency" });
+    expect(within(currencies).getByRole("button", { name: "BRL" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByText("R$24.90 per month")).toBeVisible();
   });
 
   it("shows the Stripe price in each currency and pays in the one picked", async () => {

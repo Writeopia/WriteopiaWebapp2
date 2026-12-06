@@ -14,7 +14,6 @@ import {
   CONFIRM_TIMEOUT_MS,
   createCheckout,
   lockedCurrency,
-  preferredCurrency,
 } from "~/features/auth/billing";
 import { AuthCard, FormError } from "~/features/auth/components/AuthCard";
 import { APPS_DOWNLOAD_URL, formatMonthlyPrice } from "~/features/auth/paywall";
@@ -50,8 +49,8 @@ export async function clientLoader() {
 
 /**
  * Shown to a signed-in user without a subscription: the cloud account needs one. Subscribe
- * goes to Stripe Checkout, in the currency picked here (the prices come from Stripe, guessed
- * from the browser language at first), which sends the user back here with `?checkout=success` or
+ * goes to Stripe Checkout, in the currency picked here (the prices come from Stripe; the backend
+ * suggests the currency from the browser languages), which sends the user back here with `?checkout=success` or
  * `?checkout=cancel`. Nothing here lets the user in unless the backend says the subscription
  * is there: after a payment the page waits for the Stripe webhook to have made it so.
  */
@@ -75,11 +74,9 @@ export default function Paywall() {
   });
 
   const currencies = prices.data?.prices.map((each) => each.currency) ?? [];
+  // The backend suggests the currency of the browser languages; the user may pick another.
   const currency =
-    prices.data &&
-    (picked && currencies.includes(picked)
-      ? picked
-      : preferredCurrency(currencies, prices.data.defaultCurrency));
+    prices.data && (picked && currencies.includes(picked) ? picked : prices.data.suggestedCurrency);
   const amount = prices.data?.prices.find((each) => each.currency === currency);
   const price = formatMonthlyPrice(amount);
 

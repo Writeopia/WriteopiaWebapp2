@@ -1,37 +1,40 @@
+import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
 import { ApiError } from "~/core/api";
 
-import { lockedCurrency, preferredCurrency } from "./billing";
+import { apiUrl, billingPrices } from "../../../test/msw/handlers";
+import { server } from "../../../test/msw/server";
+import { getBillingPrices, lockedCurrency } from "./billing";
 
-const ALL = ["BRL", "EUR", "USD"];
+describe("getBillingPrices", () => {
+  it("sends the browser languages, and reads the currency the backend suggests", async () => {
+    let languages: string | null = null;
+    server.use(
+      http.get(apiUrl("/billing/prices"), ({ request }) => {
+        languages = new URL(request.url).searchParams.get("languages");
+        return HttpResponse.json(billingPrices("BRL"));
+      }),
+    );
 
-describe("preferredCurrency", () => {
-  it("guesses the currency from the country of the browser language", () => {
-    expect(preferredCurrency(ALL, "USD", ["pt-BR"])).toBe("BRL");
-    expect(preferredCurrency(ALL, "USD", ["de-DE"])).toBe("EUR");
-    expect(preferredCurrency(ALL, "USD", ["pt-PT"])).toBe("EUR");
-    expect(preferredCurrency(ALL, "USD", ["en-IE"])).toBe("EUR");
-    expect(preferredCurrency(ALL, "USD", ["en-US"])).toBe("USD");
+    const prices = await getBillingPrices(["pt-BR", "en"]);
+
+    expect(languages).toBe("pt-BR,en");
+    expect(prices.suggestedCurrency).toBe("BRL");
   });
 
-  it("lets the first language with a country decide, the default for other countries", () => {
-    expect(preferredCurrency(ALL, "USD", ["es-MX", "es"])).toBe("USD");
-    expect(preferredCurrency(ALL, "USD", ["en-GB", "pt-BR"])).toBe("USD");
-    expect(preferredCurrency(ALL, "EUR", ["ja-JP"])).toBe("EUR");
-  });
+  it("sends no languages when there are none", async () => {
+    let url = "";
+    server.use(
+      http.get(apiUrl("/billing/prices"), ({ request }) => {
+        url = request.url;
+        return HttpResponse.json(billingPrices());
+      }),
+    );
 
-  it("reads a language without a country only when it is spoken in one currency", () => {
-    expect(preferredCurrency(ALL, "USD", ["pt"])).toBe("BRL");
-    expect(preferredCurrency(ALL, "USD", ["fr"])).toBe("EUR");
-    expect(preferredCurrency(ALL, "USD", ["en", "de-AT"])).toBe("EUR");
-    expect(preferredCurrency(ALL, "USD", ["en"])).toBe("USD");
-    expect(preferredCurrency(ALL, "USD", [])).toBe("USD");
-  });
+    await getBillingPrices([]);
 
-  it("answers only a currency the price is sold in", () => {
-    expect(preferredCurrency(["USD", "EUR"], "USD", ["pt-BR"])).toBe("USD");
-    expect(preferredCurrency(ALL, "USD", ["not a language!", "fr-FR"])).toBe("EUR");
+    expect(new URL(url).searchParams.has("languages")).toBe(false);
   });
 });
 
