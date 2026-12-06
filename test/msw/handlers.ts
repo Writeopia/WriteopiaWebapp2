@@ -28,9 +28,9 @@ export function billingPrices(suggestedCurrency = "USD") {
     defaultCurrency: "USD",
     suggestedCurrency,
     prices: [
-      { currency: "BRL", monthlyAmountCents: 2490 },
-      { currency: "EUR", monthlyAmountCents: 499 },
-      { currency: "USD", monthlyAmountCents: 499 },
+      { currency: "BRL", monthlyAmountCents: 2490, formatted: "R$24.90" },
+      { currency: "EUR", monthlyAmountCents: 499, formatted: "€4.99" },
+      { currency: "USD", monthlyAmountCents: 499, formatted: "$4.99" },
     ],
   };
 }

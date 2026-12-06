@@ -187,9 +187,13 @@ describe("Paying with Stripe", () => {
     await waitFor(() => expect(open).toHaveBeenCalledWith(CHECKOUT_URL));
   });
 
-  it("starts on the currency the backend suggests for the browser languages", async () => {
+  it("starts on the currency the backend suggests, with the price as the backend wrote it", async () => {
     backend({ premium: () => false });
-    server.use(http.get(apiUrl("/billing/prices"), () => HttpResponse.json(billingPrices("BRL"))));
+    const prices = billingPrices("BRL");
+    prices.prices = prices.prices.map((each) =>
+      each.currency === "BRL" ? { ...each, formatted: "R$ 24,90" } : each,
+    );
+    server.use(http.get(apiUrl("/billing/prices"), () => HttpResponse.json(prices)));
     renderFlow(paths.paywall);
 
     const currencies = await screen.findByRole("group", { name: "Currency" });
@@ -197,7 +201,7 @@ describe("Paying with Stripe", () => {
       "aria-pressed",
       "true",
     );
-    expect(screen.getByText("R$24.90 per month")).toBeVisible();
+    expect(screen.getByText("R$ 24,90 per month")).toBeVisible();
   });
 
   it("shows the Stripe price in each currency and pays in the one picked", async () => {

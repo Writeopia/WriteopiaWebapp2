@@ -101,9 +101,11 @@ Package `io.writeopia.api.core.billing`. Depends on `core:database`, `core:auth`
   one currency.
 - Routes, as `Routing` extension functions for `micro/billing` to install:
   - `GET /api/billing/prices?languages=pt-BR,en`: public, returns
-    `{ "defaultCurrency": "USD", "suggestedCurrency": "BRL", "prices": [{ "currency": "BRL", "monthlyAmountCents": 2490 }, …] }`.
+    `{ "defaultCurrency": "USD", "suggestedCurrency": "BRL", "prices": [{ "currency": "BRL", "monthlyAmountCents": 2490, "formatted": "R$ 24,90" }, …] }`.
     `suggestedCurrency` comes from `LocaleCurrency` (`backend/core/locale`) for those
-    languages, the default currency without them. The languages are in the URL, not in
+    languages, the default currency without them. `formatted` is each price written for the
+    first of them by `PriceFormat` (JDK locale data; `en-US` without languages): the apps show
+    it as it is and keep no currency symbols or decimals of their own. The languages are in the URL, not in
     `Accept-Language`, so each list is its own cache entry (`max-age=300`).
   - `POST /api/billing/checkout`: signed in, body `{ "currency": "BRL" }` (optional), returns
     `{ "url": "…" }`.

@@ -16,7 +16,7 @@ import {
   lockedCurrency,
 } from "~/features/auth/billing";
 import { AuthCard, FormError } from "~/features/auth/components/AuthCard";
-import { APPS_DOWNLOAD_URL, formatMonthlyPrice } from "~/features/auth/paywall";
+import { APPS_DOWNLOAD_URL } from "~/features/auth/paywall";
 import {
   loadSubscription,
   paths,
@@ -77,8 +77,8 @@ export default function Paywall() {
   // The backend suggests the currency of the browser languages; the user may pick another.
   const currency =
     prices.data && (picked && currencies.includes(picked) ? picked : prices.data.suggestedCurrency);
-  const amount = prices.data?.prices.find((each) => each.currency === currency);
-  const price = formatMonthlyPrice(amount);
+  // Written by the backend for the browser languages.
+  const price = prices.data?.prices.find((each) => each.currency === currency)?.formatted ?? null;
 
   const checkout = useMutation({
     mutationFn: createCheckout,

@@ -17,7 +17,14 @@ const billingPricesSchema = z.object({
   defaultCurrency: z.string(),
   /** The currency to show first, chosen by the backend from the languages sent. */
   suggestedCurrency: z.string(),
-  prices: z.array(z.object({ currency: z.string(), monthlyAmountCents: z.number() })),
+  prices: z.array(
+    z.object({
+      currency: z.string(),
+      monthlyAmountCents: z.number(),
+      /** The price as it is shown ("R$ 24,90"), written by the backend for the languages sent. */
+      formatted: z.string(),
+    }),
+  ),
 });
 
 /** The monthly price in each currency it can be paid in. Stripe is the only place it is kept. */
