@@ -84,9 +84,15 @@ export function loadSubscription(): Promise<Subscription> {
   return queryClient.fetchQuery(subscriptionQuery);
 }
 
-/** Asks the backend again, past the cached answer: for "I've subscribed, check again". */
-export function recheckSubscription(): Promise<Subscription> {
-  return queryClient.fetchQuery({ ...subscriptionQuery, staleTime: 0 });
+/**
+ * Asks the backend again, past the cached answer: for "I've subscribed, check again". A premium
+ * answer also makes the cached user stale: it may have been read before the payment, with the
+ * free tier, and the app (settings) shows that tier.
+ */
+export async function recheckSubscription(): Promise<Subscription> {
+  const subscription = await queryClient.fetchQuery({ ...subscriptionQuery, staleTime: 0 });
+  if (subscription.premium) await queryClient.invalidateQueries({ queryKey: sessionUserKey });
+  return subscription;
 }
 
 /** Whether the user may go in. A failure to ask is a no: the paywall says so and retries. */

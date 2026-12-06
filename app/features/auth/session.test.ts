@@ -16,6 +16,7 @@ import {
   hasSessionHint,
   loadSessionUser,
   paths,
+  recheckSubscription,
   requireSession,
   requireSignedIn,
   requireWorkspace,
@@ -285,5 +286,28 @@ describe("guards", () => {
     server.use(http.get(apiUrl("/auth/user/current"), () => HttpResponse.error()));
 
     expect(await redirectOf(guestOnly)).toBeNull();
+  });
+});
+
+describe("recheckSubscription", () => {
+  it("after a payment, reads the user again: the cached one still has the free tier", async () => {
+    server.use(...signedIn(aUser({ tier: "FREE" }), { premium: false }));
+    expect((await loadSessionUser())?.tier).toBe("FREE");
+
+    server.use(...signedIn(aUser({ tier: "PREMIUM" }), { premium: true }));
+    expect((await recheckSubscription()).premium).toBe(true);
+
+    expect((await loadSessionUser())?.tier).toBe("PREMIUM");
+  });
+
+  it("keeps the cached user while the user is not premium", async () => {
+    server.use(...signedIn(aUser({ tier: "FREE" }), { premium: false }));
+    await loadSessionUser();
+    const requests = countSessionRequests();
+
+    await recheckSubscription();
+    await loadSessionUser();
+
+    expect(requests.requests).toBe(0);
   });
 });

@@ -21,6 +21,7 @@ reference, useful because it is a from-scratch re-implementation of the same edi
 | [07-ai.md](07-ai.md)                                           | AI command bar, quick actions, writing agent, images, equations, presentations        |
 | [08-settings.md](08-settings.md)                               | Every settings section                                                                |
 | [09-extras.md](09-extras.md)                                   | Search, published site view, documents graph, drawing, notifications                  |
+| [10-payments.md](10-payments.md)                               | Stripe subscription: billing backend modules, infrastructure, paywall checkout        |
 | [../PROGRESS.md](../PROGRESS.md)                               | Log of what was done, updated at the end of every session                             |
 
 Each doc lists **what the feature is**, **where the reference code is**, **how to build it**, and
@@ -157,6 +158,13 @@ Legend: **M#** is the milestone the feature lands in.
 - [x] Documents graph (M8)
 - [x] Notifications screen (M8)
 
+### Payments — [10](10-payments.md)
+
+- [x] Backend modules `core/billing` (Stripe logic, webhook) and `micro/billing` (Cloud Run service) (M10)
+- [x] Infrastructure: Cloud Run service, secrets, API Gateway paths, migration (M10)
+- [x] Paywall Subscribe button with Stripe Checkout, and Manage subscription in settings (M10)
+- [ ] Stripe setup: product, prices, portal and webhook in test mode, then in live mode (M10)
+
 ## Milestones
 
 | #   | Milestone           | Outcome                                                                                |
@@ -171,6 +179,7 @@ Legend: **M#** is the milestone the feature lands in.
 | M7  | Settings            | All settings sections, workspace export, import/export files                           |
 | M8  | Extras              | Presentations, spreadsheet, equation, drawing, comments, graph, notifications          |
 | M9  | Hardening           | e2e suite, accessibility pass, performance budget, cut-over from the Compose web app   |
+| M10 | Payments            | A user can subscribe with Stripe from the paywall and manage the subscription          |
 
 Each milestone ends with: all checklist items ticked, tests for the new code, `pnpm lint`,
 `pnpm typecheck` and `pnpm test` green, and a `PROGRESS.md` entry.
