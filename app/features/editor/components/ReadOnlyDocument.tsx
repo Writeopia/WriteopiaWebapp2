@@ -5,6 +5,7 @@ import { cn } from "~/core/ui";
 
 import { BlockContent } from "../blocks/BlockContent";
 import { groupParts, rowClasses } from "../blocks/groups";
+import { IndentedBlock } from "../blocks/IndentedBlock";
 import { isTitle } from "../state/blocks";
 import { ordered } from "../state/reducer";
 import { createEditorStore, EditorStoreContext } from "../state/store";
@@ -65,7 +66,9 @@ export function ReadOnlyDocument({
                   isTitle(block) && "mb-4",
                 )}
               >
-                <BlockContent block={block} readOnly />
+                <IndentedBlock block={block}>
+                  <BlockContent block={block} readOnly />
+                </IndentedBlock>
               </div>
             ))}
           </article>

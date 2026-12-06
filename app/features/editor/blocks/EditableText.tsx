@@ -160,6 +160,10 @@ export function EditableText({
       case "deleteSelection":
         dispatch({ type: "deleteSelected" });
         return;
+      case "indent":
+      case "outdent":
+        dispatch({ type: "changeDepth", id, delta: command === "indent" ? 1 : -1 });
+        return;
       case "previousLine":
       case "nextLine":
       case "previousBlockEnd":
