@@ -12,6 +12,31 @@ import { UNSAFE_ViewTransitionContext, useLocation } from "react-router";
 export const SHARED_SCREEN = "wr-shared-screen";
 /** The title of a folder: it flies from the card into the breadcrumb of the folder. */
 export const SHARED_TITLE = "wr-shared-title";
+/** The header of a document, a picture or a band of color: it grows from the card. */
+export const SHARED_HEADER = "wr-shared-header";
+
+/**
+ * The header a card shows, handed to the document it opens with the navigation. The document
+ * is read only once its screen is open; until then its screen draws this header where the
+ * editor will, so the card has somewhere to grow into.
+ */
+export type SharedHeader = { imageUrl: string } | { color: string };
+
+export function sharedHeaderState(header: SharedHeader | null) {
+  return header ? { sharedHeader: header } : undefined;
+}
+
+/** The header handed by the card in the state of the navigation, if it was opened by one. */
+export function sharedHeaderOf(state: unknown): SharedHeader | null {
+  if (typeof state !== "object" || state === null || !("sharedHeader" in state)) return null;
+  const header = state.sharedHeader;
+  if (typeof header !== "object" || header === null) return null;
+  if ("imageUrl" in header && typeof header.imageUrl === "string") {
+    return { imageUrl: header.imageUrl };
+  }
+  if ("color" in header && typeof header.color === "string") return { color: header.color };
+  return null;
+}
 
 type Pair = { deep: string; shallow: string };
 

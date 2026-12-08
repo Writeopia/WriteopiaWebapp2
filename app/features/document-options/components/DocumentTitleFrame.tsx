@@ -6,10 +6,16 @@ import { argbToCss } from "~/core/models";
 import { cn } from "~/core/ui";
 import type { Block } from "~/features/editor/state/types";
 import { ItemIcon } from "~/features/menu/icons";
+import { SHARED_HEADER, useIsSharedScreen } from "~/features/menu/sharedTransition";
 
 import { useDocumentOptions } from "../context";
 import { headerOf, isDarkColor } from "../header";
 import { HeaderPicture } from "./HeaderPicture";
+
+/** The box of the header picture, shared with the screen that shows it while loading. */
+export const HEADER_PICTURE_CLASSES = "mb-3 h-[230px] rounded-lg";
+/** The band of a header color, behind the title. */
+export const HEADER_COLOR_CLASSES = "rounded-lg px-4 pt-32 pb-2";
 
 type DocumentTitleFrameProps = { block: Block; readOnly: boolean; children: ReactNode };
 
@@ -20,6 +26,8 @@ type DocumentTitleFrameProps = { block: Block; readOnly: boolean; children: Reac
 export function DocumentTitleFrame({ block, readOnly, children }: DocumentTitleFrameProps) {
   const { document, catalogue, change, open } = useDocumentOptions();
   const header = headerOf(block);
+  // Opening the document from its card, the header of the card grows into this one.
+  const sharedHeader = useIsSharedScreen() ? { viewTransitionName: SHARED_HEADER } : undefined;
   const tags = document.tagIds
     .map((id) => catalogue.find((tag) => tag.id === id))
     .filter((tag) => tag !== undefined);
@@ -30,21 +38,20 @@ export function DocumentTitleFrame({ block, readOnly, children }: DocumentTitleF
         <HeaderPicture
           url={header.url}
           alt={t("headerPictureAlt")}
-          className="mb-3 h-[230px] rounded-lg"
+          className={HEADER_PICTURE_CLASSES}
+          style={sharedHeader}
         />
       )}
       <div
         data-testid="document-header"
         data-header={header.kind}
-        className={cn(
-          "flex items-center gap-3",
-          header.kind === "color" && "rounded-lg px-4 pt-32 pb-2",
-        )}
+        className={cn("flex items-center gap-3", header.kind === "color" && HEADER_COLOR_CLASSES)}
         style={
           header.kind === "color"
             ? {
                 backgroundColor: argbToCss(header.color),
                 color: isDarkColor(header.color) ? "#ffffff" : "#111111",
+                ...sharedHeader,
               }
             : undefined
         }

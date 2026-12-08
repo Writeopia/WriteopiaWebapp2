@@ -16,7 +16,14 @@ import {
 } from "../model";
 import { appPaths } from "../paths";
 import { displayTitle, type MoveTarget } from "../queries";
-import { linkScreens, SHARED_SCREEN, SHARED_TITLE, useIsSharedCard } from "../sharedTransition";
+import {
+  linkScreens,
+  SHARED_HEADER,
+  SHARED_SCREEN,
+  SHARED_TITLE,
+  sharedHeaderState,
+  useIsSharedCard,
+} from "../sharedTransition";
 import { documentHeader, DocumentPreview, previewSnippet, previewSteps } from "./DocumentPreview";
 
 type EntryCardProps = {
@@ -98,9 +105,9 @@ export function EntryCard({
         )}
       >
         {isList ? (
-          <ListRow entry={entry} title={title} sharedTitle={shared} />
+          <ListRow entry={entry} title={title} shared={shared} />
         ) : (
-          <CardBody entry={entry} title={title} arrangement={arrangement} sharedTitle={shared} />
+          <CardBody entry={entry} title={title} arrangement={arrangement} shared={shared} />
         )}
       </EntryLink>
 
@@ -185,6 +192,7 @@ function EntryLink({ entry, onClick, className, children }: EntryLinkProps) {
     <Link
       to={href}
       viewTransition
+      state={sharedHeaderState(entry.kind === "document" ? documentHeader(entry.document) : null)}
       draggable={false}
       onClick={(event) => {
         onClick(event);
@@ -203,18 +211,15 @@ function titleStyle(entry: MenuEntry, shared: boolean) {
   return shared && entry.kind === "folder" ? { viewTransitionName: SHARED_TITLE } : undefined;
 }
 
-type BodyProps = { entry: MenuEntry; title: string; sharedTitle: boolean };
+type BodyProps = { entry: MenuEntry; title: string; shared: boolean };
 
-function ListRow({ entry, title, sharedTitle }: BodyProps) {
+function ListRow({ entry, title, shared }: BodyProps) {
   const updatedAt = entryUpdatedAt(entry);
 
   return (
     <>
       <ItemIcon icon={entryIcon(entry)} kind={entry.kind} className="shrink-0" />
-      <h3
-        className="max-w-[40%] shrink-0 truncate font-medium"
-        style={titleStyle(entry, sharedTitle)}
-      >
+      <h3 className="max-w-[40%] shrink-0 truncate font-medium" style={titleStyle(entry, shared)}>
         {title}
       </h3>
       {entryIsFavorite(entry) && <FavoriteMark />}
@@ -232,29 +237,32 @@ function ListRow({ entry, title, sharedTitle }: BodyProps) {
   );
 }
 
-function CardBody({
-  entry,
-  title,
-  arrangement,
-  sharedTitle,
-}: BodyProps & { arrangement: Arrangement }) {
+function CardBody({ entry, title, arrangement, shared }: BodyProps & { arrangement: Arrangement }) {
   const header = entry.kind === "document" ? documentHeader(entry.document) : null;
+  // The header grows into the header of the document.
+  const headerStyle = shared ? { viewTransitionName: SHARED_HEADER } : {};
 
   return (
     <>
       {header &&
         ("imageUrl" in header ? (
-          <img src={header.imageUrl} alt="" loading="lazy" className="h-12 w-full object-cover" />
+          <img
+            src={header.imageUrl}
+            alt=""
+            loading="lazy"
+            className="h-12 w-full object-cover"
+            style={headerStyle}
+          />
         ) : (
-          <div className="h-8 w-full shrink-0" style={{ backgroundColor: header.color }} />
+          <div
+            className="h-8 w-full shrink-0"
+            style={{ backgroundColor: header.color, ...headerStyle }}
+          />
         ))}
       <div className="flex min-h-0 flex-1 flex-col gap-2 p-3">
         <div className="flex items-center gap-2 pr-6 pl-6">
           <ItemIcon icon={entryIcon(entry)} kind={entry.kind} className="shrink-0" />
-          <h3
-            className="min-w-0 flex-1 truncate font-medium"
-            style={titleStyle(entry, sharedTitle)}
-          >
+          <h3 className="min-w-0 flex-1 truncate font-medium" style={titleStyle(entry, shared)}>
             {title}
           </h3>
           {entryIsFavorite(entry) && <FavoriteMark />}

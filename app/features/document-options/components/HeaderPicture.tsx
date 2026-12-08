@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { cn } from "~/core/ui";
 
@@ -60,13 +60,14 @@ type HeaderPictureProps = {
   url: string;
   alt: string;
   className?: string;
+  style?: CSSProperties;
 };
 
 /**
  * A header picture covering its box, with the drawing of the picture in the middle of the band
  * like on desktop and iOS. Until the picture is read it is centered as a plain cover.
  */
-export function HeaderPicture({ url, alt, className }: HeaderPictureProps) {
+export function HeaderPicture({ url, alt, className, style }: HeaderPictureProps) {
   const boxRef = useRef<HTMLDivElement>(null);
   const [band, setBand] = useState<Size | null>(null);
   const found = useContentRows(url);
@@ -88,7 +89,11 @@ export function HeaderPicture({ url, alt, className }: HeaderPictureProps) {
       : null;
 
   return (
-    <div ref={boxRef} className={cn("relative overflow-hidden bg-light-bg", className)}>
+    <div
+      ref={boxRef}
+      className={cn("relative overflow-hidden bg-light-bg", className)}
+      style={style}
+    >
       <img
         src={url}
         alt={alt}

@@ -6,10 +6,21 @@ import { ApiError } from "~/core/api";
 import { t } from "~/core/i18n";
 import { ROOT_FOLDER_ID } from "~/core/models";
 import { Button, Spinner } from "~/core/ui";
+import {
+  HEADER_COLOR_CLASSES,
+  HEADER_PICTURE_CLASSES,
+} from "~/features/document-options/components/DocumentTitleFrame";
+import { HeaderPicture } from "~/features/document-options/components/HeaderPicture";
 import { DocumentEditor } from "~/features/editor/components/DocumentEditor";
 import { getDocument } from "~/features/menu/api";
 import { appPaths } from "~/features/menu/paths";
-import { linkScreens } from "~/features/menu/sharedTransition";
+import {
+  linkScreens,
+  SHARED_HEADER,
+  type SharedHeader,
+  sharedHeaderOf,
+  useIsSharedScreen,
+} from "~/features/menu/sharedTransition";
 import { TopBar } from "~/features/shell/components/TopBar";
 import { useWorkspace } from "~/features/workspaces/WorkspaceContext";
 
@@ -30,7 +41,8 @@ export default function DocumentRoute({ params }: Route.ComponentProps) {
     refetchOnReconnect: false,
   });
 
-  const pathname = useLocation().pathname;
+  const location = useLocation();
+  const pathname = location.pathname;
   const folder = appPaths.folder(document.data?.parentId ?? ROOT_FOLDER_ID);
 
   // Going back, the document shrinks into its card on the folder.
@@ -54,6 +66,7 @@ export default function DocumentRoute({ params }: Route.ComponentProps) {
   return (
     <div className="flex h-full flex-col">
       <TopBar>{back}</TopBar>
+      {document.isPending && <LoadingHeader header={sharedHeaderOf(location.state)} />}
       <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
         {document.isPending && <Spinner />}
         {document.isError && (
@@ -67,6 +80,38 @@ export default function DocumentRoute({ params }: Route.ComponentProps) {
               </Button>
             )}
           </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The header of the document while it loads, as the card that opened it showed it and where the
+ * editor draws it (EditorCanvas, DocumentTitleFrame): the header of the card grows into it.
+ */
+function LoadingHeader({ header }: { header: SharedHeader | null }) {
+  const shared = useIsSharedScreen();
+  if (!header) return null;
+
+  const name = shared ? { viewTransitionName: SHARED_HEADER } : undefined;
+  return (
+    <div className="mx-auto w-full max-w-[52rem] px-10 pt-10 sm:px-14">
+      <div className="-mx-2 px-2">
+        {"imageUrl" in header ? (
+          <HeaderPicture
+            url={header.imageUrl}
+            alt=""
+            className={HEADER_PICTURE_CLASSES}
+            style={name}
+          />
+        ) : (
+          <div className={HEADER_COLOR_CLASSES} style={{ backgroundColor: header.color, ...name }}>
+            {/* As tall as the title over the band. */}
+            <div aria-hidden className="invisible py-1 text-4xl leading-tight font-bold">
+              &nbsp;
+            </div>
+          </div>
         )}
       </div>
     </div>
