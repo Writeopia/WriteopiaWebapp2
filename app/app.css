@@ -249,22 +249,42 @@ body {
   animation: 250ms ease-in-out 350ms both wr-fade-in;
 }
 
-/* Opening is slower and eases in and out: the card starts to move gently and settles. */
-:root[data-wr-shared="open"]::view-transition-group(wr-shared-screen),
-:root[data-wr-shared="open"]::view-transition-group(wr-shared-title),
-:root[data-wr-shared="open"]::view-transition-group(wr-shared-header) {
+/* Opening a document is slower and eases in and out: the card starts gently and settles. */
+:root[data-wr-shared="open-document"]::view-transition-group(wr-shared-screen),
+:root[data-wr-shared="open-document"]::view-transition-group(wr-shared-title),
+:root[data-wr-shared="open-document"]::view-transition-group(wr-shared-header) {
   animation-duration: 600ms;
   animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
 }
 
-:root[data-wr-shared="open"]::view-transition-old(wr-shared-screen),
-:root[data-wr-shared="open"]::view-transition-new(wr-shared-screen),
-:root[data-wr-shared="open"]::view-transition-old(wr-shared-title),
-:root[data-wr-shared="open"]::view-transition-new(wr-shared-title),
-:root[data-wr-shared="open"]::view-transition-old(wr-shared-header),
-:root[data-wr-shared="open"]::view-transition-new(wr-shared-header) {
+:root[data-wr-shared="open-document"]::view-transition-old(wr-shared-screen),
+:root[data-wr-shared="open-document"]::view-transition-new(wr-shared-screen),
+:root[data-wr-shared="open-document"]::view-transition-old(wr-shared-title),
+:root[data-wr-shared="open-document"]::view-transition-new(wr-shared-title),
+:root[data-wr-shared="open-document"]::view-transition-old(wr-shared-header),
+:root[data-wr-shared="open-document"]::view-transition-new(wr-shared-header) {
   animation-duration: 600ms;
   animation-timing-function: ease-in-out;
+}
+
+/* A folder opens with the same ease, sooner: its screen is lighter than a document. */
+:root[data-wr-shared="open-folder"]::view-transition-group(wr-shared-screen),
+:root[data-wr-shared="open-folder"]::view-transition-group(wr-shared-title),
+:root[data-wr-shared="open-folder"]::view-transition-group(wr-shared-header) {
+  animation-duration: 400ms;
+  animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+:root[data-wr-shared="open-folder"]::view-transition-old(wr-shared-screen),
+:root[data-wr-shared="open-folder"]::view-transition-new(wr-shared-screen),
+:root[data-wr-shared="open-folder"]::view-transition-old(wr-shared-title),
+:root[data-wr-shared="open-folder"]::view-transition-new(wr-shared-title) {
+  animation-duration: 400ms;
+  animation-timing-function: ease-in-out;
+}
+
+:root[data-wr-shared="open-folder"]::view-transition-new(wr-shared-screen-content) {
+  animation: 200ms ease-in-out 200ms both wr-fade-in;
 }
 
 ::view-transition-old(root),

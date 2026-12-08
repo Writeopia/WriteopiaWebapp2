@@ -1,6 +1,8 @@
 import { useContext } from "react";
 import { UNSAFE_ViewTransitionContext, useLocation } from "react-router";
 
+import { appPaths } from "./paths";
+
 /**
  * The card that grows into the screen it opens, as the shared bounds of the Compose app do.
  * It is a view transition of the browser: the card of a folder or a document on the menu and
@@ -90,14 +92,16 @@ function useActivePair(): Pair | null {
 }
 
 /**
- * Whether the transition running now opens a screen from its card or closes it back into the
- * card: the two move at their own pace (app.css), told apart by `data-wr-shared` on <html>.
+ * Whether the transition running now opens a document or a folder from its card, or closes a
+ * screen back into its card: each moves at its own pace (app.css), told apart by
+ * `data-wr-shared` on <html>. A document opens slower than a folder: it grows to a larger page.
  */
-export function useSharedDirection(): "open" | "close" | null {
+export function useSharedDirection(): "open-document" | "open-folder" | "close" | null {
   const context = useContext(UNSAFE_ViewTransitionContext);
   const pair = useActivePair();
   if (!pair || !context.isTransitioning) return null;
-  return context.nextLocation.pathname === pair.deep ? "open" : "close";
+  if (context.nextLocation.pathname !== pair.deep) return "close";
+  return pair.deep.startsWith(appPaths.folder("")) ? "open-folder" : "open-document";
 }
 
 /** True on the screen that a card opens (or that shrinks back into it) while it transitions. */
