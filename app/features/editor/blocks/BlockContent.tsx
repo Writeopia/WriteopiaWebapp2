@@ -58,8 +58,8 @@ export function BlockContent({ block, readOnly, decorations }: BlockContentProps
           ariaLabel={level ? t("editorHeadingLabel", { level }) : t("editorParagraphLabel")}
           placeholder={level ? t("editorHeadingPlaceholder", { level }) : t("editorPlaceholder")}
           className={cn(
-            "py-0.5 leading-relaxed",
-            level !== null && `${HEADING_CLASSES[level]} mt-2`,
+            "leading-relaxed",
+            level !== null ? `${HEADING_CLASSES[level]} pt-5 pb-1` : "py-2",
           )}
         />
       );
@@ -70,7 +70,7 @@ export function BlockContent({ block, readOnly, decorations }: BlockContentProps
         <div className="flex items-start gap-2">
           <input
             type="checkbox"
-            className="mt-1.5 size-4 shrink-0 accent-accent"
+            className="mt-2 size-4 shrink-0 accent-accent"
             checked={block.checked ?? false}
             disabled={readOnly}
             aria-label={t("editorCheckLabel", { text: textOf(block) || t("editorEmptyLine") })}
@@ -85,7 +85,7 @@ export function BlockContent({ block, readOnly, decorations }: BlockContentProps
             ariaLabel={t("editorCheckItemLabel")}
             placeholder={t("editorListPlaceholder")}
             className={cn(
-              "py-0.5 leading-relaxed",
+              "py-1 leading-relaxed",
               block.checked && "text-text-lighter line-through",
             )}
           />
@@ -95,14 +95,14 @@ export function BlockContent({ block, readOnly, decorations }: BlockContentProps
     case "UNORDERED_LIST_ITEM":
       return (
         <div className="flex items-start gap-2">
-          <span aria-hidden className="mt-[0.7rem] size-1.5 shrink-0 rounded-full bg-on-bg" />
+          <span aria-hidden className="mt-[0.825rem] size-1.5 shrink-0 rounded-full bg-on-bg" />
           <EditableText
             block={block}
             readOnly={readOnly}
             decorations={decorations}
             ariaLabel={t("editorListItemLabel")}
             placeholder={t("editorListPlaceholder")}
-            className="py-0.5 leading-relaxed"
+            className="py-1 leading-relaxed"
           />
         </div>
       );
@@ -146,7 +146,7 @@ export function BlockContent({ block, readOnly, decorations }: BlockContentProps
           decorations={decorations}
           ariaLabel={t("editorAiAnswerLabel")}
           placeholder={t("editorPlaceholder")}
-          className="py-0.5 leading-relaxed"
+          className="py-2 leading-relaxed"
         />
       );
 
