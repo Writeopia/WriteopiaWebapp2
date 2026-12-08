@@ -11,6 +11,7 @@ import { t } from "~/core/i18n";
 import { appPaths } from "~/features/menu/paths";
 import {
   SHARED_SCREEN,
+  SHARED_SCREEN_CONTENT,
   useIsSharedScreen,
   useSharedDirection,
 } from "~/features/menu/sharedTransition";
@@ -97,7 +98,13 @@ export function AppShell({ children }: { children: ReactNode }) {
         className="h-full min-w-0 flex-1 bg-global-bg"
         style={sharedScreen ? { viewTransitionName: SHARED_SCREEN } : undefined}
       >
-        {children}
+        {/* Only the surface of the screen moves: what is on it fades where it is. */}
+        <div
+          className="h-full"
+          style={sharedScreen ? { viewTransitionName: SHARED_SCREEN_CONTENT } : undefined}
+        >
+          {children}
+        </div>
       </main>
 
       {searchParams.has("settings") && <SettingsDialog onClose={() => closeOverPage("settings")} />}

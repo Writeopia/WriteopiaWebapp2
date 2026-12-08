@@ -188,9 +188,9 @@ body {
 
 /*
  * The card that grows into the screen it opens (see features/menu/sharedTransition.ts), like
- * the shared bounds of the Compose app. The bounds move with the emphasized easing of Material
- * while the card and the screen keep their own size, clipped by the bounds, the way
- * RemeasureToBounds lays the content out again instead of stretching it.
+ * the shared bounds of the Compose app. Only the surface of the card moves, from the card to
+ * the screen; the header and the title fly with it, and the rest of what is on the card and on
+ * the screen stays where it is and fades. Closing moves with the emphasized easing of Material.
  */
 ::view-transition-group(wr-shared-screen),
 ::view-transition-group(wr-shared-title),
@@ -199,6 +199,7 @@ body {
   animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
 
+/* The surface stretches with its box: it has nothing on it to deform. */
 ::view-transition-image-pair(wr-shared-screen) {
   overflow: clip;
   border-radius: 0.5rem;
@@ -207,8 +208,6 @@ body {
 ::view-transition-old(wr-shared-screen),
 ::view-transition-new(wr-shared-screen) {
   height: 100%;
-  object-fit: none;
-  object-position: left top;
 }
 
 /*
@@ -233,19 +232,24 @@ body {
   object-fit: cover;
 }
 
-/* The card fades out early and the screen in a little later, so they never show as a blend. */
-::view-transition-old(wr-shared-screen) {
+/*
+ * What is on the card and on the screen: what is left goes away at once, what comes shows once
+ * the surface is nearly in place. Each is only on one side of a transition, so it never moves.
+ */
+::view-transition-old(wr-shared-card-content),
+::view-transition-old(wr-shared-screen-content) {
   animation: 150ms ease-out both wr-fade-out;
 }
 
-::view-transition-new(wr-shared-screen) {
-  animation: 250ms ease-in 100ms both wr-fade-in;
+::view-transition-new(wr-shared-card-content) {
+  animation: 200ms ease-in-out 200ms both wr-fade-in;
 }
 
-/*
- * Opening is slower and eases in and out: the card starts to move gently, grows, and settles
- * into the screen, which shows only once the card is big enough to hold it.
- */
+::view-transition-new(wr-shared-screen-content) {
+  animation: 250ms ease-in-out 350ms both wr-fade-in;
+}
+
+/* Opening is slower and eases in and out: the card starts to move gently and settles. */
 :root[data-wr-shared="open"]::view-transition-group(wr-shared-screen),
 :root[data-wr-shared="open"]::view-transition-group(wr-shared-title),
 :root[data-wr-shared="open"]::view-transition-group(wr-shared-header) {
@@ -253,14 +257,8 @@ body {
   animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
 }
 
-:root[data-wr-shared="open"]::view-transition-old(wr-shared-screen) {
-  animation: 250ms ease-in-out 50ms both wr-fade-out;
-}
-
-:root[data-wr-shared="open"]::view-transition-new(wr-shared-screen) {
-  animation: 350ms ease-in-out 150ms both wr-fade-in;
-}
-
+:root[data-wr-shared="open"]::view-transition-old(wr-shared-screen),
+:root[data-wr-shared="open"]::view-transition-new(wr-shared-screen),
 :root[data-wr-shared="open"]::view-transition-old(wr-shared-title),
 :root[data-wr-shared="open"]::view-transition-new(wr-shared-title),
 :root[data-wr-shared="open"]::view-transition-old(wr-shared-header),

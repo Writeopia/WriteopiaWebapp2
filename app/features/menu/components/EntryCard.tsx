@@ -1,5 +1,5 @@
 import { Check, EllipsisVertical, Heart } from "lucide-react";
-import type { DragEvent, MouseEvent, ReactNode } from "react";
+import type { CSSProperties, DragEvent, MouseEvent, ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 
 import { relativeTime, t } from "~/core/i18n";
@@ -20,6 +20,7 @@ import { appPaths } from "../paths";
 import { displayTitle, type MoveTarget } from "../queries";
 import {
   linkScreens,
+  SHARED_CARD_CONTENT,
   SHARED_HEADER,
   SHARED_SCREEN,
   SHARED_TITLE,
@@ -102,6 +103,7 @@ export function EntryCard({
       <EntryLink
         entry={entry}
         onClick={onClick}
+        style={shared ? { viewTransitionName: SHARED_CARD_CONTENT } : undefined}
         className={cn(
           "min-w-0 flex-1 overflow-hidden",
           isList ? "flex items-center gap-3 py-3 pr-10 pl-10" : "flex h-full flex-col rounded-lg",
@@ -118,6 +120,8 @@ export function EntryCard({
         className={cn(
           "absolute left-3 flex size-4",
           isList ? "top-1/2 -translate-y-1/2" : "top-3",
+          // The surface of the card moves alone; its controls would move with it.
+          shared && "invisible",
           !selected &&
             !selecting &&
             "opacity-0 group-hover:opacity-100 has-focus-visible:opacity-100",
@@ -138,7 +142,13 @@ export function EntryCard({
         />
       </span>
 
-      <div className={cn("absolute right-1", isList ? "top-1/2 -translate-y-1/2" : "top-1")}>
+      <div
+        className={cn(
+          "absolute right-1",
+          isList ? "top-1/2 -translate-y-1/2" : "top-1",
+          shared && "invisible",
+        )}
+      >
         <Menu
           label={t("actionsFor", { title })}
           align="end"
@@ -159,6 +169,7 @@ type EntryLinkProps = {
   entry: MenuEntry;
   onClick: (event: MouseEvent) => void;
   className: string;
+  style?: CSSProperties;
   children: ReactNode;
 };
 
@@ -172,7 +183,7 @@ function entryHref(entry: MenuEntry): string {
  * Where a card goes: a folder or a document opens in the app, growing into its screen, and a
  * presentation opens its page in a new tab of the browser.
  */
-function EntryLink({ entry, onClick, className, children }: EntryLinkProps) {
+function EntryLink({ entry, onClick, className, style, children }: EntryLinkProps) {
   const pathname = useLocation().pathname;
   const href = entryHref(entry);
 
@@ -185,6 +196,7 @@ function EntryLink({ entry, onClick, className, children }: EntryLinkProps) {
         draggable={false}
         onClick={onClick}
         className={className}
+        style={style}
       >
         {children}
       </a>
@@ -207,6 +219,7 @@ function EntryLink({ entry, onClick, className, children }: EntryLinkProps) {
         if (!event.defaultPrevented) linkScreens(href, pathname);
       }}
       className={className}
+      style={style}
     >
       {children}
     </Link>

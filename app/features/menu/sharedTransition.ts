@@ -8,8 +8,16 @@ import { UNSAFE_ViewTransitionContext, useLocation } from "react-router";
  * the other. Going back runs it the other way, and the screen shrinks into its card.
  */
 
-/** The name of the card on the menu and of the screen it opens: the browser morphs them. */
+/**
+ * The surface of the card on the menu and of the screen it opens: the browser morphs one into
+ * the other. Only the surface moves: what is on the card and on the screen stays where it is
+ * and fades (SHARED_CARD_CONTENT, SHARED_SCREEN_CONTENT), but for the header and the title.
+ */
 export const SHARED_SCREEN = "wr-shared-screen";
+/** What is on the card, out of its surface: it fades where it is. */
+export const SHARED_CARD_CONTENT = "wr-shared-card-content";
+/** What is on the screen, out of its surface: it fades where it is. */
+export const SHARED_SCREEN_CONTENT = "wr-shared-screen-content";
 /** The title: it flies from the card into the breadcrumb of a folder or the title of a document. */
 export const SHARED_TITLE = "wr-shared-title";
 /** The header of a document, a picture or a band of color: it grows from the card. */
