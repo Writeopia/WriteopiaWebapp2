@@ -185,3 +185,63 @@ body {
 .wr-match-active {
   background-color: color-mix(in srgb, var(--wr-accent) 55%, transparent);
 }
+
+/*
+ * The card that grows into the screen it opens (see features/menu/sharedTransition.ts), like
+ * the shared bounds of the Compose app. The bounds move with the emphasized easing of Material
+ * while the card and the screen keep their own size, clipped by the bounds, the way
+ * RemeasureToBounds lays the content out again instead of stretching it.
+ */
+::view-transition-group(wr-shared-screen),
+::view-transition-group(wr-shared-title) {
+  animation-duration: 400ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
+::view-transition-image-pair(wr-shared-screen) {
+  overflow: clip;
+  border-radius: 0.5rem;
+}
+
+::view-transition-old(wr-shared-screen),
+::view-transition-new(wr-shared-screen),
+::view-transition-old(wr-shared-title),
+::view-transition-new(wr-shared-title) {
+  height: 100%;
+  object-fit: none;
+  object-position: left top;
+}
+
+/* The card fades out early and the screen in a little later, so they never show as a blend. */
+::view-transition-old(wr-shared-screen) {
+  animation: 150ms ease-out both wr-fade-out;
+}
+
+::view-transition-new(wr-shared-screen) {
+  animation: 250ms ease-in 100ms both wr-fade-in;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 250ms;
+}
+
+@keyframes wr-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes wr-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

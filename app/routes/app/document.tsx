@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft } from "lucide-react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 
 import { ApiError } from "~/core/api";
 import { t } from "~/core/i18n";
@@ -9,6 +9,7 @@ import { Button, Spinner } from "~/core/ui";
 import { DocumentEditor } from "~/features/editor/components/DocumentEditor";
 import { getDocument } from "~/features/menu/api";
 import { appPaths } from "~/features/menu/paths";
+import { linkScreens } from "~/features/menu/sharedTransition";
 import { TopBar } from "~/features/shell/components/TopBar";
 import { useWorkspace } from "~/features/workspaces/WorkspaceContext";
 
@@ -29,9 +30,15 @@ export default function DocumentRoute({ params }: Route.ComponentProps) {
     refetchOnReconnect: false,
   });
 
+  const pathname = useLocation().pathname;
+  const folder = appPaths.folder(document.data?.parentId ?? ROOT_FOLDER_ID);
+
+  // Going back, the document shrinks into its card on the folder.
   const back = (
     <Link
-      to={appPaths.folder(document.data?.parentId ?? ROOT_FOLDER_ID)}
+      to={folder}
+      viewTransition
+      onClick={() => linkScreens(pathname, folder)}
       className="flex items-center gap-1 rounded-md px-2 py-1 text-sm text-text-lighter hover:bg-options-selector"
     >
       <ChevronLeft size={16} aria-hidden />

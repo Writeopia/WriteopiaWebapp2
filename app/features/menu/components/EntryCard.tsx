@@ -1,6 +1,6 @@
 import { Check, EllipsisVertical, Heart } from "lucide-react";
 import type { DragEvent, MouseEvent, ReactNode } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 
 import { relativeTime, t } from "~/core/i18n";
 import { cn, Menu, type MenuItem } from "~/core/ui";
@@ -16,6 +16,7 @@ import {
 } from "../model";
 import { appPaths } from "../paths";
 import { displayTitle, type MoveTarget } from "../queries";
+import { linkScreens, SHARED_SCREEN, SHARED_TITLE, useIsSharedCard } from "../sharedTransition";
 import { documentHeader, DocumentPreview, previewSnippet, previewSteps } from "./DocumentPreview";
 
 type EntryCardProps = {
@@ -53,6 +54,8 @@ export function EntryCard({
   const title = displayTitle(entry);
   const isList = arrangement === "list";
   const { isOver, dropProps } = useFolderDrop({ id: entry.id, title }, onDropEntries);
+  // While it opens its screen (or that screen closes into it), the card is the shared element.
+  const shared = useIsSharedCard(entryHref(entry));
 
   const onClick = (event: MouseEvent) => {
     if (!selecting && !event.metaKey && !event.ctrlKey && !event.shiftKey) return;
@@ -73,6 +76,7 @@ export function EntryCard({
       onDragStart={onDragStart}
       onDragEnd={() => useDragStore.getState().end()}
       onContextMenu={onContextMenu}
+      style={shared ? { viewTransitionName: SHARED_SCREEN } : undefined}
       {...(entry.kind === "folder" ? dropProps : {})}
       className={cn(
         "group relative border bg-card-bg transition-colors",
@@ -94,9 +98,9 @@ export function EntryCard({
         )}
       >
         {isList ? (
-          <ListRow entry={entry} title={title} />
+          <ListRow entry={entry} title={title} sharedTitle={shared} />
         ) : (
-          <CardBody entry={entry} title={title} arrangement={arrangement} />
+          <CardBody entry={entry} title={title} arrangement={arrangement} sharedTitle={shared} />
         )}
       </EntryLink>
 
@@ -148,15 +152,24 @@ type EntryLinkProps = {
   children: ReactNode;
 };
 
+/** The screen a folder or a document opens; a presentation opens outside the app. */
+function entryHref(entry: MenuEntry): string {
+  if (entry.kind === "presentation") return entry.presentation.url;
+  return entry.kind === "folder" ? appPaths.folder(entry.id) : appPaths.document(entry.id);
+}
+
 /**
- * Where a card goes: a folder or a document opens in the app, a presentation opens its page in
- * a new tab of the browser.
+ * Where a card goes: a folder or a document opens in the app, growing into its screen, and a
+ * presentation opens its page in a new tab of the browser.
  */
 function EntryLink({ entry, onClick, className, children }: EntryLinkProps) {
+  const pathname = useLocation().pathname;
+  const href = entryHref(entry);
+
   if (entry.kind === "presentation") {
     return (
       <a
-        href={entry.presentation.url}
+        href={href}
         target="_blank"
         rel="noopener noreferrer"
         draggable={false}
@@ -170,9 +183,14 @@ function EntryLink({ entry, onClick, className, children }: EntryLinkProps) {
 
   return (
     <Link
-      to={entry.kind === "folder" ? appPaths.folder(entry.id) : appPaths.document(entry.id)}
+      to={href}
+      viewTransition
       draggable={false}
-      onClick={onClick}
+      onClick={(event) => {
+        onClick(event);
+        // A click that selects the card does not open it.
+        if (!event.defaultPrevented) linkScreens(href, pathname);
+      }}
       className={className}
     >
       {children}
@@ -180,13 +198,25 @@ function EntryLink({ entry, onClick, className, children }: EntryLinkProps) {
   );
 }
 
-function ListRow({ entry, title }: { entry: MenuEntry; title: string }) {
+/** The title of a folder flies into the breadcrumb of its screen. */
+function titleStyle(entry: MenuEntry, shared: boolean) {
+  return shared && entry.kind === "folder" ? { viewTransitionName: SHARED_TITLE } : undefined;
+}
+
+type BodyProps = { entry: MenuEntry; title: string; sharedTitle: boolean };
+
+function ListRow({ entry, title, sharedTitle }: BodyProps) {
   const updatedAt = entryUpdatedAt(entry);
 
   return (
     <>
       <ItemIcon icon={entryIcon(entry)} kind={entry.kind} className="shrink-0" />
-      <h3 className="max-w-[40%] shrink-0 truncate font-medium">{title}</h3>
+      <h3
+        className="max-w-[40%] shrink-0 truncate font-medium"
+        style={titleStyle(entry, sharedTitle)}
+      >
+        {title}
+      </h3>
       {entryIsFavorite(entry) && <FavoriteMark />}
       <span className="min-w-0 flex-1 truncate text-sm text-text-lighter">
         {entry.kind === "document" && previewSnippet(entry.document)}
@@ -206,11 +236,8 @@ function CardBody({
   entry,
   title,
   arrangement,
-}: {
-  entry: MenuEntry;
-  title: string;
-  arrangement: Arrangement;
-}) {
+  sharedTitle,
+}: BodyProps & { arrangement: Arrangement }) {
   const header = entry.kind === "document" ? documentHeader(entry.document) : null;
 
   return (
@@ -224,7 +251,12 @@ function CardBody({
       <div className="flex min-h-0 flex-1 flex-col gap-2 p-3">
         <div className="flex items-center gap-2 pr-6 pl-6">
           <ItemIcon icon={entryIcon(entry)} kind={entry.kind} className="shrink-0" />
-          <h3 className="min-w-0 flex-1 truncate font-medium">{title}</h3>
+          <h3
+            className="min-w-0 flex-1 truncate font-medium"
+            style={titleStyle(entry, sharedTitle)}
+          >
+            {title}
+          </h3>
           {entryIsFavorite(entry) && <FavoriteMark />}
         </div>
         {entry.kind === "folder" ? (

@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useSearchParams } from "react-router";
 
 import { t } from "~/core/i18n";
 import { appPaths } from "~/features/menu/paths";
+import { SHARED_SCREEN, useIsSharedScreen } from "~/features/menu/sharedTransition";
 import { FOCUS_SEARCH_EVENT } from "~/features/search/components/SearchScreen";
 import { SettingsDialog } from "~/features/settings/components/SettingsDialog";
 
@@ -23,6 +24,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const collapsed = useShellStore((state) => state.collapsed);
   const drawerOpen = useShellStore((state) => state.drawerOpen);
   const setDrawerOpen = useShellStore((state) => state.setDrawerOpen);
+  // The screen a card opens grows out of that card.
+  const sharedScreen = useIsSharedScreen();
 
   // ⌘K / Ctrl+K goes to the search from anywhere in the app; on the search, it focuses the field.
   const onSearch = location.pathname === appPaths.search;
@@ -73,7 +76,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       )}
 
-      <main className="h-full min-w-0 flex-1">{children}</main>
+      <main
+        className="h-full min-w-0 flex-1 bg-global-bg"
+        style={sharedScreen ? { viewTransitionName: SHARED_SCREEN } : undefined}
+      >
+        {children}
+      </main>
 
       {searchParams.has("settings") && <SettingsDialog onClose={() => closeOverPage("settings")} />}
     </div>

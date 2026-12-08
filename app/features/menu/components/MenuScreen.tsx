@@ -12,7 +12,7 @@ import {
   Rows3,
 } from "lucide-react";
 import { type MouseEvent, type ReactNode, useMemo, useReducer, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 
 import { ApiError } from "~/core/api";
 import { t } from "~/core/i18n";
@@ -44,6 +44,7 @@ import {
   workspaceDocumentsQuery,
 } from "../queries";
 import { EMPTY_SELECTION, selectionReducer } from "../selection";
+import { linkScreens, SHARED_TITLE, useIsSharedScreen } from "../sharedTransition";
 import { sortEntries } from "../sorting";
 import { useDragBox } from "../useDragBox";
 import { EntryCard } from "./EntryCard";
@@ -306,6 +307,7 @@ function Breadcrumb({ view, path, tagName, onDropEntries }: BreadcrumbProps) {
         <Segment
           target={{ id: ROOT_FOLDER_ID, title: t("home") }}
           current={isRoot}
+          parent={!isRoot && path.length === 1}
           onDropEntries={onDropEntries}
         />
         {path.map((folder, index) => (
@@ -313,6 +315,7 @@ function Breadcrumb({ view, path, tagName, onDropEntries }: BreadcrumbProps) {
             key={folder.id}
             target={{ id: folder.id, title: folder.title }}
             current={index === path.length - 1}
+            parent={index === path.length - 2}
             onDropEntries={onDropEntries}
             separator
           />
@@ -326,24 +329,42 @@ type SegmentProps = {
   target: MoveTarget;
   /** The folder on screen: it is where the path ends, not a link. */
   current: boolean;
+  /** The folder just above the one on screen: going there, the screen shrinks into its card. */
+  parent?: boolean;
   separator?: boolean;
   onDropEntries: (entries: MenuEntry[], target: MoveTarget) => void;
 };
 
-function Segment({ target, current, separator = false, onDropEntries }: SegmentProps) {
+function Segment({
+  target,
+  current,
+  parent = false,
+  separator = false,
+  onDropEntries,
+}: SegmentProps) {
   const { isOver, dropProps } = useFolderDrop(target, onDropEntries);
+  const pathname = useLocation().pathname;
+  const shared = useIsSharedScreen();
+  const to = appPaths.folder(target.id);
   const classes = cn("rounded-md px-2 py-1", isOver && "bg-selected-bg ring-2 ring-accent");
 
   return (
     <li className="flex items-center gap-1" {...dropProps}>
       {separator && <ChevronRight size={14} aria-hidden className="text-text-lighter" />}
       {current ? (
-        <h1 aria-current="page" className={cn(classes, "font-medium")}>
+        <h1
+          aria-current="page"
+          className={cn(classes, "font-medium")}
+          // The title of the folder flies here from its card.
+          style={shared ? { viewTransitionName: SHARED_TITLE } : undefined}
+        >
           {target.title}
         </h1>
       ) : (
         <Link
-          to={appPaths.folder(target.id)}
+          to={to}
+          viewTransition={parent}
+          onClick={parent ? () => linkScreens(pathname, to) : undefined}
           className={cn(classes, "text-text-lighter hover:bg-options-selector")}
         >
           {target.title}
