@@ -352,13 +352,14 @@ function Segment({
     <li className="flex items-center gap-1" {...dropProps}>
       {separator && <ChevronRight size={14} aria-hidden className="text-text-lighter" />}
       {current ? (
-        <h1
-          aria-current="page"
-          className={cn(classes, "font-medium")}
-          // The title of the folder flies here from its card.
-          style={shared ? { viewTransitionName: SHARED_TITLE } : undefined}
-        >
-          {target.title}
+        <h1 aria-current="page" className={cn(classes, "font-medium")}>
+          {/* The title of the folder flies here from its card; the span fits the text. */}
+          <span
+            className="inline-block"
+            style={shared ? { viewTransitionName: SHARED_TITLE } : undefined}
+          >
+            {target.title}
+          </span>
         </h1>
       ) : (
         <Link

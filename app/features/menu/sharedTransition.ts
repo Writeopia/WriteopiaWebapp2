@@ -10,31 +10,47 @@ import { UNSAFE_ViewTransitionContext, useLocation } from "react-router";
 
 /** The name of the card on the menu and of the screen it opens: the browser morphs them. */
 export const SHARED_SCREEN = "wr-shared-screen";
-/** The title of a folder: it flies from the card into the breadcrumb of the folder. */
+/** The title: it flies from the card into the breadcrumb of a folder or the title of a document. */
 export const SHARED_TITLE = "wr-shared-title";
 /** The header of a document, a picture or a band of color: it grows from the card. */
 export const SHARED_HEADER = "wr-shared-header";
 
-/**
- * The header a card shows, handed to the document it opens with the navigation. The document
- * is read only once its screen is open; until then its screen draws this header where the
- * editor will, so the card has somewhere to grow into.
- */
-export type SharedHeader = { imageUrl: string } | { color: string };
+/** A picture, or a band of color with the color of the title written over it. */
+export type SharedHeader = { imageUrl: string } | { color: string; textColor: string };
 
-export function sharedHeaderState(header: SharedHeader | null) {
-  return header ? { sharedHeader: header } : undefined;
+/**
+ * What a card shows of a document, handed to the document with the navigation. The document is
+ * read only once its screen is open; until then its screen draws this title and header where
+ * the editor will, so the card has somewhere to grow into.
+ */
+export type SharedDocument = { title: string; header: SharedHeader | null };
+
+export function sharedDocumentState(document: SharedDocument) {
+  return { sharedDocument: document };
 }
 
-/** The header handed by the card in the state of the navigation, if it was opened by one. */
-export function sharedHeaderOf(state: unknown): SharedHeader | null {
-  if (typeof state !== "object" || state === null || !("sharedHeader" in state)) return null;
-  const header = state.sharedHeader;
+/** What the card handed in the state of the navigation, if the document was opened by one. */
+export function sharedDocumentOf(state: unknown): SharedDocument | null {
+  if (typeof state !== "object" || state === null || !("sharedDocument" in state)) return null;
+  const shared = state.sharedDocument;
+  if (typeof shared !== "object" || shared === null) return null;
+  if (!("title" in shared) || typeof shared.title !== "string") return null;
+  return { title: shared.title, header: "header" in shared ? headerOf(shared.header) : null };
+}
+
+function headerOf(header: unknown): SharedHeader | null {
   if (typeof header !== "object" || header === null) return null;
   if ("imageUrl" in header && typeof header.imageUrl === "string") {
     return { imageUrl: header.imageUrl };
   }
-  if ("color" in header && typeof header.color === "string") return { color: header.color };
+  if (
+    "color" in header &&
+    typeof header.color === "string" &&
+    "textColor" in header &&
+    typeof header.textColor === "string"
+  ) {
+    return { color: header.color, textColor: header.textColor };
+  }
   return null;
 }
 
@@ -63,6 +79,17 @@ function useActivePair(): Pair | null {
   if (pairs.has(pairKey(next, current))) return { deep: next, shallow: current };
   if (pairs.has(pairKey(current, next))) return { deep: current, shallow: next };
   return null;
+}
+
+/**
+ * Whether the transition running now opens a screen from its card or closes it back into the
+ * card: the two move at their own pace (app.css), told apart by `data-wr-shared` on <html>.
+ */
+export function useSharedDirection(): "open" | "close" | null {
+  const context = useContext(UNSAFE_ViewTransitionContext);
+  const pair = useActivePair();
+  if (!pair || !context.isTransitioning) return null;
+  return context.nextLocation.pathname === pair.deep ? "open" : "close";
 }
 
 /** True on the screen that a card opens (or that shrinks back into it) while it transitions. */

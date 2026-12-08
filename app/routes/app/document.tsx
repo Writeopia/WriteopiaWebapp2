@@ -17,8 +17,9 @@ import { appPaths } from "~/features/menu/paths";
 import {
   linkScreens,
   SHARED_HEADER,
-  type SharedHeader,
-  sharedHeaderOf,
+  SHARED_TITLE,
+  type SharedDocument,
+  sharedDocumentOf,
   useIsSharedScreen,
 } from "~/features/menu/sharedTransition";
 import { TopBar } from "~/features/shell/components/TopBar";
@@ -66,7 +67,7 @@ export default function DocumentRoute({ params }: Route.ComponentProps) {
   return (
     <div className="flex h-full flex-col">
       <TopBar>{back}</TopBar>
-      {document.isPending && <LoadingHeader header={sharedHeaderOf(location.state)} />}
+      {document.isPending && <LoadingTitle shared={sharedDocumentOf(location.state)} />}
       <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
         {document.isPending && <Spinner />}
         {document.isError && (
@@ -87,31 +88,46 @@ export default function DocumentRoute({ params }: Route.ComponentProps) {
 }
 
 /**
- * The header of the document while it loads, as the card that opened it showed it and where the
- * editor draws it (EditorCanvas, DocumentTitleFrame): the header of the card grows into it.
+ * The title and the header of the document while it loads, as the card that opened it showed
+ * them and where the editor draws them (EditorCanvas, DocumentTitleFrame, BlockContent): the
+ * card grows into them.
  */
-function LoadingHeader({ header }: { header: SharedHeader | null }) {
+function LoadingTitle({ shared: card }: { shared: SharedDocument | null }) {
   const shared = useIsSharedScreen();
-  if (!header) return null;
+  if (!card) return null;
 
-  const name = shared ? { viewTransitionName: SHARED_HEADER } : undefined;
+  const { header } = card;
+  const headerName = shared ? { viewTransitionName: SHARED_HEADER } : undefined;
+  const title = (
+    <div
+      aria-hidden
+      className="py-1 text-4xl leading-tight font-bold break-words"
+      style={shared ? { viewTransitionName: SHARED_TITLE } : undefined}
+    >
+      {card.title}
+    </div>
+  );
+
   return (
     <div className="mx-auto w-full max-w-[52rem] px-10 pt-10 sm:px-14">
       <div className="-mx-2 px-2">
-        {"imageUrl" in header ? (
+        {header && "imageUrl" in header && (
           <HeaderPicture
             url={header.imageUrl}
             alt=""
             className={HEADER_PICTURE_CLASSES}
-            style={name}
+            style={headerName}
           />
-        ) : (
-          <div className={HEADER_COLOR_CLASSES} style={{ backgroundColor: header.color, ...name }}>
-            {/* As tall as the title over the band. */}
-            <div aria-hidden className="invisible py-1 text-4xl leading-tight font-bold">
-              &nbsp;
-            </div>
+        )}
+        {header && "color" in header ? (
+          <div
+            className={HEADER_COLOR_CLASSES}
+            style={{ backgroundColor: header.color, color: header.textColor, ...headerName }}
+          >
+            {title}
           </div>
+        ) : (
+          title
         )}
       </div>
     </div>

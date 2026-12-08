@@ -3,7 +3,9 @@ import type { DragEvent, MouseEvent, ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 
 import { relativeTime, t } from "~/core/i18n";
+import { type Document, isStoryType } from "~/core/models";
 import { cn, Menu, type MenuItem } from "~/core/ui";
+import { isDarkColor } from "~/features/document-options/header";
 
 import { useDragStore, useFolderDrop } from "../dnd";
 import { ItemIcon } from "../icons";
@@ -21,7 +23,8 @@ import {
   SHARED_HEADER,
   SHARED_SCREEN,
   SHARED_TITLE,
-  sharedHeaderState,
+  type SharedDocument,
+  sharedDocumentState,
   useIsSharedCard,
 } from "../sharedTransition";
 import { documentHeader, DocumentPreview, previewSnippet, previewSteps } from "./DocumentPreview";
@@ -192,7 +195,11 @@ function EntryLink({ entry, onClick, className, children }: EntryLinkProps) {
     <Link
       to={href}
       viewTransition
-      state={sharedHeaderState(entry.kind === "document" ? documentHeader(entry.document) : null)}
+      state={
+        entry.kind === "document"
+          ? sharedDocumentState(sharedDocument(entry.document, displayTitle(entry)))
+          : undefined
+      }
       draggable={false}
       onClick={(event) => {
         onClick(event);
@@ -206,9 +213,22 @@ function EntryLink({ entry, onClick, className, children }: EntryLinkProps) {
   );
 }
 
-/** The title of a folder flies into the breadcrumb of its screen. */
-function titleStyle(entry: MenuEntry, shared: boolean) {
-  return shared && entry.kind === "folder" ? { viewTransitionName: SHARED_TITLE } : undefined;
+/**
+ * The title and the header of a document as its card shows them, for its screen to draw them
+ * while the document loads (DocumentTitleFrame draws the same).
+ */
+function sharedDocument(document: Document, title: string): SharedDocument {
+  const header = documentHeader(document);
+  if (!header || "imageUrl" in header) return { title, header };
+
+  const titleStep = document.content.find((step) => isStoryType(step.type, "TITLE"));
+  const dark = isDarkColor(titleStep?.decoration.backgroundColor ?? 0xffffffff);
+  return { title, header: { ...header, textColor: dark ? "#ffffff" : "#111111" } };
+}
+
+/** The title flies into the breadcrumb of a folder or into the title of a document. */
+function titleStyle(shared: boolean) {
+  return shared ? { viewTransitionName: SHARED_TITLE } : undefined;
 }
 
 type BodyProps = { entry: MenuEntry; title: string; shared: boolean };
@@ -219,7 +239,7 @@ function ListRow({ entry, title, shared }: BodyProps) {
   return (
     <>
       <ItemIcon icon={entryIcon(entry)} kind={entry.kind} className="shrink-0" />
-      <h3 className="max-w-[40%] shrink-0 truncate font-medium" style={titleStyle(entry, shared)}>
+      <h3 className="max-w-[40%] shrink-0 truncate font-medium" style={titleStyle(shared)}>
         {title}
       </h3>
       {entryIsFavorite(entry) && <FavoriteMark />}
@@ -262,7 +282,7 @@ function CardBody({ entry, title, arrangement, shared }: BodyProps & { arrangeme
       <div className="flex min-h-0 flex-1 flex-col gap-2 p-3">
         <div className="flex items-center gap-2 pr-6 pl-6">
           <ItemIcon icon={entryIcon(entry)} kind={entry.kind} className="shrink-0" />
-          <h3 className="min-w-0 flex-1 truncate font-medium" style={titleStyle(entry, shared)}>
+          <h3 className="min-w-0 flex-1 truncate font-medium" style={titleStyle(shared)}>
             {title}
           </h3>
           {entryIsFavorite(entry) && <FavoriteMark />}

@@ -205,12 +205,20 @@ body {
 }
 
 ::view-transition-old(wr-shared-screen),
-::view-transition-new(wr-shared-screen),
-::view-transition-old(wr-shared-title),
-::view-transition-new(wr-shared-title) {
+::view-transition-new(wr-shared-screen) {
   height: 100%;
   object-fit: none;
   object-position: left top;
+}
+
+/*
+ * The title scales with the height of its box, from the size of the card to the size of the
+ * screen, and keeps its proportions: its width follows, out of the box if it must.
+ */
+::view-transition-old(wr-shared-title),
+::view-transition-new(wr-shared-title) {
+  width: auto;
+  height: 100%;
 }
 
 /* The header keeps covering its box as it grows, as the picture covers the header. */
@@ -232,6 +240,33 @@ body {
 
 ::view-transition-new(wr-shared-screen) {
   animation: 250ms ease-in 100ms both wr-fade-in;
+}
+
+/*
+ * Opening is slower and eases in and out: the card starts to move gently, grows, and settles
+ * into the screen, which shows only once the card is big enough to hold it.
+ */
+:root[data-wr-shared="open"]::view-transition-group(wr-shared-screen),
+:root[data-wr-shared="open"]::view-transition-group(wr-shared-title),
+:root[data-wr-shared="open"]::view-transition-group(wr-shared-header) {
+  animation-duration: 600ms;
+  animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+:root[data-wr-shared="open"]::view-transition-old(wr-shared-screen) {
+  animation: 250ms ease-in-out 50ms both wr-fade-out;
+}
+
+:root[data-wr-shared="open"]::view-transition-new(wr-shared-screen) {
+  animation: 350ms ease-in-out 150ms both wr-fade-in;
+}
+
+:root[data-wr-shared="open"]::view-transition-old(wr-shared-title),
+:root[data-wr-shared="open"]::view-transition-new(wr-shared-title),
+:root[data-wr-shared="open"]::view-transition-old(wr-shared-header),
+:root[data-wr-shared="open"]::view-transition-new(wr-shared-header) {
+  animation-duration: 600ms;
+  animation-timing-function: ease-in-out;
 }
 
 ::view-transition-old(root),

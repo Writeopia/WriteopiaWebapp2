@@ -1,9 +1,19 @@
-import { type KeyboardEvent, type PointerEvent, type ReactNode, useEffect } from "react";
+import {
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+} from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 
 import { t } from "~/core/i18n";
 import { appPaths } from "~/features/menu/paths";
-import { SHARED_SCREEN, useIsSharedScreen } from "~/features/menu/sharedTransition";
+import {
+  SHARED_SCREEN,
+  useIsSharedScreen,
+  useSharedDirection,
+} from "~/features/menu/sharedTransition";
 import { FOCUS_SEARCH_EVENT } from "~/features/search/components/SearchScreen";
 import { SettingsDialog } from "~/features/settings/components/SettingsDialog";
 
@@ -26,6 +36,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   const setDrawerOpen = useShellStore((state) => state.setDrawerOpen);
   // The screen a card opens grows out of that card.
   const sharedScreen = useIsSharedScreen();
+  // Set before the browser takes its picture of the page, so the animation reads it.
+  const sharedDirection = useSharedDirection();
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    if (sharedDirection) root.dataset.wrShared = sharedDirection;
+    else delete root.dataset.wrShared;
+  }, [sharedDirection]);
 
   // ⌘K / Ctrl+K goes to the search from anywhere in the app; on the search, it focuses the field.
   const onSearch = location.pathname === appPaths.search;

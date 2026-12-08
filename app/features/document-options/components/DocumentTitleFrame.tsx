@@ -6,7 +6,7 @@ import { argbToCss } from "~/core/models";
 import { cn } from "~/core/ui";
 import type { Block } from "~/features/editor/state/types";
 import { ItemIcon } from "~/features/menu/icons";
-import { SHARED_HEADER, useIsSharedScreen } from "~/features/menu/sharedTransition";
+import { SHARED_HEADER, SHARED_TITLE, useIsSharedScreen } from "~/features/menu/sharedTransition";
 
 import { useDocumentOptions } from "../context";
 import { headerOf, isDarkColor } from "../header";
@@ -27,7 +27,8 @@ export function DocumentTitleFrame({ block, readOnly, children }: DocumentTitleF
   const { document, catalogue, change, open } = useDocumentOptions();
   const header = headerOf(block);
   // Opening the document from its card, the header of the card grows into this one.
-  const sharedHeader = useIsSharedScreen() ? { viewTransitionName: SHARED_HEADER } : undefined;
+  const shared = useIsSharedScreen();
+  const sharedHeader = shared ? { viewTransitionName: SHARED_HEADER } : undefined;
   const tags = document.tagIds
     .map((id) => catalogue.find((tag) => tag.id === id))
     .filter((tag) => tag !== undefined);
@@ -59,7 +60,12 @@ export function DocumentTitleFrame({ block, readOnly, children }: DocumentTitleF
         {document.icon && (
           <ItemIcon icon={document.icon} kind="document" size={40} className="shrink-0" />
         )}
-        <div className="min-w-0 flex-1">{children}</div>
+        <div
+          className="min-w-0 flex-1"
+          style={shared ? { viewTransitionName: SHARED_TITLE } : undefined}
+        >
+          {children}
+        </div>
       </div>
 
       {tags.length > 0 && (
