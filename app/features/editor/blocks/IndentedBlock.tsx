@@ -16,5 +16,6 @@ export function IndentedBlock({
   children: ReactNode;
 }) {
   const indent = depthIndent(block);
-  return indent ? <div style={{ marginLeft: indent }}>{children}</div> : children;
+  // Always the same wrapper, so a change of depth never remounts (and unfocuses) the block.
+  return <div style={indent ? { marginLeft: indent } : undefined}>{children}</div>;
 }

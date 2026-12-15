@@ -68,7 +68,7 @@ export function depthOf(step: Pick<StoryStep, "depth">): number {
  */
 export function withDepth<T extends Pick<StoryStep, "depth">>(step: T, depth: number): T {
   const clamped = clampDepth(depth);
-  if (clamped === depthOf(step) && (clamped !== 0 || !("depth" in step))) return step;
+  if (clamped === 0 ? !("depth" in step) : step.depth === clamped) return step;
   const next = { ...step };
   if (clamped === 0) delete next.depth;
   else next.depth = clamped;

@@ -161,9 +161,17 @@ export function EditableText({
         dispatch({ type: "deleteSelected" });
         return;
       case "indent":
-      case "outdent":
-        dispatch({ type: "changeDepth", id, delta: command === "indent" ? 1 : -1 });
+      case "outdent": {
+        // With whole blocks selected, Tab moves all of them, as it does from the page.
+        const selected = state.selectedIds.size > 0;
+        dispatch({
+          type: "changeDepth",
+          id: selected ? undefined : id,
+          delta: command === "indent" ? 1 : -1,
+        });
+        if (selected) actions.focusCanvas();
         return;
+      }
       case "previousLine":
       case "nextLine":
       case "previousBlockEnd":

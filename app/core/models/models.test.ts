@@ -188,6 +188,9 @@ describe("storyStepSchema", () => {
     expect(withDepth(step, 7)).toEqual({ id: "a", depth: 2 });
     expect(withDepth({ id: "a", depth: 1 }, 0)).toEqual({ id: "a" });
     expect(withDepth({ id: "a", depth: 1 }, -3)).not.toHaveProperty("depth");
+    expect(withDepth({ id: "a", depth: 4 }, 2)).toEqual({ id: "a", depth: 2 });
+    const canonical = { id: "a", depth: 2 };
+    expect(withDepth(canonical, 2)).toBe(canonical);
     expect(depthOf({ depth: 4 })).toBe(2);
     expect(depthOf({})).toBe(0);
   });
