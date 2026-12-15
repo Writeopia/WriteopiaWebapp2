@@ -88,6 +88,22 @@ export function isOnLastLine(element: HTMLElement): boolean {
   return element.getBoundingClientRect().bottom - rect.bottom < lineHeight(element) * 0.8;
 }
 
+/**
+ * A height inside the first (or last) line of text of [element], below (or above) its
+ * padding, where a point lands on the text rather than in the padding around it.
+ */
+export function lineProbeY(element: HTMLElement, firstLine: boolean): number {
+  const box = element.getBoundingClientRect();
+  const style = getComputedStyle(element);
+  const half = lineHeight(element) / 2;
+  if (firstLine) {
+    const padding = parseFloat(style.paddingTop) || 0;
+    return Math.min(box.top + padding + half, box.bottom - 1);
+  }
+  const padding = parseFloat(style.paddingBottom) || 0;
+  return Math.max(box.bottom - padding - half, box.top + 1);
+}
+
 type CaretPositionDocument = Document & {
   caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
 };

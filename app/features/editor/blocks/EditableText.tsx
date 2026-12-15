@@ -17,6 +17,7 @@ import {
   getCaret,
   isOnFirstLine,
   isOnLastLine,
+  lineProbeY,
   offsetAtPoint,
   setCaret,
 } from "../dom/caret";
@@ -262,7 +263,7 @@ export function EditableText({
       const box = nextElement?.getBoundingClientRect();
       const atPoint =
         rect && nextElement && box && box.height > 0
-          ? offsetAtPoint(nextElement, rect.left, up ? box.bottom - 4 : box.top + 4)
+          ? offsetAtPoint(nextElement, rect.left, lineProbeY(nextElement, !up))
           : null;
       target = atPoint ?? Math.min(offset, length);
     }
