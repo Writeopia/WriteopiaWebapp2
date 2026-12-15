@@ -105,6 +105,7 @@ export default function Paywall() {
 
   return (
     <AuthCard
+      wide
       title={t("paywallTitle")}
       footer={
         <button
@@ -121,7 +122,7 @@ export default function Paywall() {
         <p className="text-sm text-text-light">{t("paywallDescription")}</p>
       </div>
 
-      <ul className="flex flex-col gap-4">
+      <ul className="grid gap-4 sm:grid-cols-2">
         {BENEFITS.map(({ icon: Icon, title, description }) => (
           <li key={title} className="flex items-start gap-3">
             <Icon size={20} className="mt-0.5 shrink-0 text-link" aria-hidden />

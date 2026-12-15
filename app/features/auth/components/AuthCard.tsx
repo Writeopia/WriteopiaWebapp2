@@ -12,13 +12,17 @@ type AuthCardProps = {
   footer?: ReactNode;
   /** Where the arrow at the top left goes; without it there is no arrow. */
   backTo?: string;
+  /** A wider card, for screens with more to show than a short form. */
+  wide?: boolean;
 };
 
 /** The frame of the sign-in, sign-up and password screens: the logo, a title and a form. */
-export function AuthCard({ title, subtitle, children, footer, backTo }: AuthCardProps) {
+export function AuthCard({ title, subtitle, children, footer, backTo, wide }: AuthCardProps) {
   return (
     <main className="flex min-h-full items-center justify-center p-4">
-      <div className="relative flex w-full max-w-md flex-col gap-6 rounded-lg border border-card-border bg-card-bg p-8">
+      <div
+        className={`relative flex w-full ${wide ? "max-w-2xl" : "max-w-md"} flex-col gap-6 rounded-lg border border-card-border bg-card-bg p-8`}
+      >
         {backTo && (
           <Link
             to={backTo}
