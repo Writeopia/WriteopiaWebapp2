@@ -81,4 +81,15 @@ describe("editor store", () => {
     const block = ordered(store.getState().state)[1]!;
     expect(block).toMatchObject({ text: "", url: "https://img", ephemeral: false });
   });
+
+  it("undoes and redoes a change of depth", () => {
+    const store = loaded();
+    const depth = () => ordered(store.getState().state)[1]!.depth ?? 0;
+    store.getState().dispatch({ type: "changeDepth", id: "s1", delta: 1 });
+    expect(depth()).toBe(1);
+    store.getState().undo();
+    expect(depth()).toBe(0);
+    store.getState().redo();
+    expect(depth()).toBe(1);
+  });
 });

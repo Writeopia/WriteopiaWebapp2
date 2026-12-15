@@ -2,6 +2,8 @@ import { Square, SquareCheck } from "lucide-react";
 
 import {
   argbToCss,
+  DEPTH_INDENT_PX,
+  depthOf,
   type Document,
   isStoryType,
   type StoryStep,
@@ -84,9 +86,16 @@ export function documentHeader(
 export function DocumentPreview({ steps }: { steps: StoryStep[] }) {
   return (
     <div className="flex flex-col gap-1 text-sm text-text-light">
-      {steps.map((step) => (
-        <PreviewStep key={step.id} step={step} />
-      ))}
+      {steps.map((step) => {
+        const depth = depthOf(step);
+        return depth > 0 ? (
+          <div key={step.id} style={{ marginLeft: depth * DEPTH_INDENT_PX }}>
+            <PreviewStep step={step} />
+          </div>
+        ) : (
+          <PreviewStep key={step.id} step={step} />
+        );
+      })}
     </div>
   );
 }

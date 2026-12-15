@@ -51,6 +51,12 @@ function setup(
   return { sync, requests, statuses, updates, revived };
 }
 
+/** The first step of [request] as the backend receives it: JSON, without undefined keys. */
+function sentStep(request: StepSyncRequest): Record<string, unknown> {
+  const wire = JSON.parse(JSON.stringify(request)) as StepSyncRequest;
+  return wire.changes[0]!.storyStep;
+}
+
 describe("StepSync", () => {
   it("deletes nothing when flushed before any update", async () => {
     const { sync, requests } = setup();
@@ -65,6 +71,25 @@ describe("StepSync", () => {
     sync.update([title, line]);
     await vi.runAllTimersAsync();
     expect(requests).toEqual([]);
+  });
+
+  it("sends a step whose depth changed, with the depth on the wire, and its way back to 0", async () => {
+    const { sync, requests } = setup();
+    sync.update([title, { ...line, depth: 1 }]);
+    await vi.advanceTimersByTimeAsync(600);
+    expect(requests).toHaveLength(1);
+    expect(requests[0]!.changes).toEqual([
+      { position: rankAt(1), storyStep: { ...line, depth: 1, lastUpdatedAt: 500 } },
+    ]);
+    expect(sentStep(requests[0]!).depth).toBe(1);
+
+    // Back to the left: the step is sent again, without the key.
+    sync.update([title, line]);
+    await vi.advanceTimersByTimeAsync(600);
+    expect(requests).toHaveLength(2);
+    const sent = sentStep(requests[1]!);
+    expect(sent.id).toBe("a");
+    expect(sent).not.toHaveProperty("depth");
   });
 
   it("sends the changed steps after 500 ms of quiet, stamped", async () => {

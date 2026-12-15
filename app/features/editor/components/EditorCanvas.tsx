@@ -20,11 +20,12 @@ import { useDragBox } from "~/features/menu/useDragBox";
 import { BlockContent } from "../blocks/BlockContent";
 import { textElement } from "../blocks/EditableText";
 import { groupParts, rowClasses, selectionParts } from "../blocks/groups";
+import { IndentedBlock } from "../blocks/IndentedBlock";
 import { getCaret, setCaret } from "../dom/caret";
 import { readClipboard, textToBlocks, writeBlocks } from "../dom/clipboard";
 import { isMedia } from "../dom/files";
 import { isMacPlatform, keyCommand } from "../dom/keymap";
-import { hasTag, isTextBlock, isTitle, newBlock } from "../state/blocks";
+import { depthIndent, hasTag, isTextBlock, isTitle, newBlock } from "../state/blocks";
 import { ordered } from "../state/reducer";
 import { decorationsByBlock, findMatches } from "../state/search";
 import { useEditor, useEditorStoreApi } from "../state/store";
@@ -201,6 +202,10 @@ export function EditorCanvas() {
       case "deleteSelection":
         dispatch({ type: "deleteSelected" });
         break;
+      case "indent":
+      case "outdent":
+        dispatch({ type: "changeDepth", delta: command === "indent" ? 1 : -1 });
+        break;
       case "extendUp":
       case "extendDown":
         dispatch({ type: "extendSelection", up: command === "extendUp" });
@@ -347,6 +352,7 @@ export function EditorCanvas() {
   const row = (block: Block, index: number): ReactNode => {
     const selected = state.selectedIds.has(block.id);
     const title = isTitle(block);
+    const indent = depthIndent(block);
     return (
       <div
         key={block.id}
@@ -376,6 +382,7 @@ export function EditorCanvas() {
               "pointer-events-none absolute inset-x-0 h-0.5 rounded bg-accent",
               drop.after ? "-bottom-px" : "-top-px",
             )}
+            style={indent ? { left: indent } : undefined}
           />
         )}
         {!locked && !title && (
@@ -388,11 +395,14 @@ export function EditorCanvas() {
             onDragEnd={() => setDrop(null)}
             onClick={() => select([block.id])}
             className="absolute top-1 -left-6 flex size-6 cursor-grab items-center justify-center rounded text-text-lighter opacity-0 group-hover:opacity-100 hover:bg-options-selector focus-visible:opacity-100"
+            style={indent ? { left: `calc(${indent}px - 1.5rem)` } : undefined}
           >
             <GripVertical size={16} aria-hidden />
           </button>
         )}
-        <BlockContent block={block} readOnly={locked} decorations={decorations.get(block.id)} />
+        <IndentedBlock block={block}>
+          <BlockContent block={block} readOnly={locked} decorations={decorations.get(block.id)} />
+        </IndentedBlock>
       </div>
     );
   };

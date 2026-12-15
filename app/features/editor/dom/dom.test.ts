@@ -138,6 +138,18 @@ describe("keyCommand", () => {
     );
   });
 
+  it("indents with Tab and outdents with Shift+Tab, in a text or on selected blocks", () => {
+    expect(keyCommand(key("Tab"), context)).toBe("indent");
+    expect(keyCommand(key("Tab", { shiftKey: true }), context)).toBe("outdent");
+    const canvas = { ...context, inText: false };
+    expect(keyCommand(key("Tab"), { ...canvas, hasBlockSelection: true })).toBe("indent");
+    // With nothing to indent, Tab moves the focus as usual.
+    expect(keyCommand(key("Tab"), canvas)).toBeNull();
+    expect(keyCommand(key("Tab", { metaKey: true }), context)).toBeNull();
+    // The open slash menu takes Tab for its pick.
+    expect(keyCommand(key("Tab"), { ...context, slashOpen: true })).toBe("slashPick");
+  });
+
   it("ignores keys while composing", () => {
     expect(keyCommand({ ...key("Enter"), isComposing: true }, context)).toBeNull();
   });
@@ -179,6 +191,28 @@ describe("markdown", () => {
       ["message", "plain", null],
     ]);
     expect(blocks[0]!.tags.map((tag) => tag.tag)).toEqual([Tags.H2]);
+  });
+
+  it("writes and reads indented list items and checkboxes, two spaces per level", () => {
+    const steps = [
+      newBlock(StoryTypes.UNORDERED_LIST_ITEM, { text: "a" }),
+      newBlock(StoryTypes.UNORDERED_LIST_ITEM, { text: "b", depth: 1 }),
+      newBlock(StoryTypes.CHECK_ITEM, { text: "c", checked: true, depth: 2 }),
+      newBlock(StoryTypes.TEXT, { text: "plain", depth: 1 }),
+    ];
+    const markdown = toMarkdown(steps);
+    expect(markdown).toBe("- a\n  - b\n    [x] c\nplain");
+
+    const blocks = parseMarkdown(markdown + "\n\t- tab\n          - deep");
+    expect(blocks.map((block) => [block.type.name, block.text, block.depth ?? 0])).toEqual([
+      ["unordered_list_item", "a", 0],
+      ["unordered_list_item", "b", 1],
+      ["check_item", "c", 2],
+      ["message", "plain", 0],
+      ["unordered_list_item", "tab", 1],
+      ["unordered_list_item", "deep", 2],
+    ]);
+    expect(blocks[0]).not.toHaveProperty("depth");
   });
 
   it("reads bold, italic, links and addresses", () => {

@@ -8,6 +8,10 @@ export type KeyCommand =
   | "eraseAtStart"
   | "deleteAtEnd"
   | "deleteSelection"
+  /** Tab: the block moves one level of depth to the right. */
+  | "indent"
+  /** Shift+Tab: one level back to the left. */
+  | "outdent"
   | "previousLine"
   | "nextLine"
   | "previousBlockEnd"
@@ -113,6 +117,11 @@ export function keyCommand(event: KeyInput, context: KeyContext): KeyCommand | n
     return context.hasBlockSelection || (context.inText && context.onLastLine && collapsed)
       ? "extendDown"
       : null;
+  }
+
+  // Tab indents the block with the caret, or the selected blocks; elsewhere it moves the focus.
+  if (key === "Tab" && !command && !event.altKey && (context.inText || context.hasBlockSelection)) {
+    return event.shiftKey ? "outdent" : "indent";
   }
 
   if (!context.inText || command || event.altKey) return null;

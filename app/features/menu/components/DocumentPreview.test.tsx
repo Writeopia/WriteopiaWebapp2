@@ -30,6 +30,21 @@ describe("DocumentPreview", () => {
     expect(screen.getByText("Big title")).toHaveClass("font-bold");
   });
 
+  it("moves indented steps to the right by their depth", () => {
+    render(
+      <DocumentPreview
+        steps={[
+          aStep({ id: "a", type: StoryTypes.UNORDERED_LIST_ITEM, text: "Top" }),
+          aStep({ id: "b", type: StoryTypes.UNORDERED_LIST_ITEM, text: "Nested", depth: 2 }),
+        ]}
+      />,
+    );
+
+    const nested = screen.getByText("Nested").closest("p")!.parentElement!;
+    expect(nested).toHaveStyle({ marginLeft: "48px" });
+    expect(screen.getByText("Top").closest("p")!.parentElement!.style.marginLeft).toBe("");
+  });
+
   it("draws checkboxes, striking the ones that are done", () => {
     render(
       <DocumentPreview
