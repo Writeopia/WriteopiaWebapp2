@@ -68,3 +68,27 @@ jobs:
         if: env.GCS_BUCKET != '' && env.CDN_URL_MAP != ''
         run: |
           gcloud compute url-maps invalidate-cdn-cache "$CDN_URL_MAP" --path "/index.html" --async
+      # Staging (app.stg.writeopia.io, project writeopia-staging). The same build/client is
+      # published: the app calls the API by relative URLs and staging accepts the production
+      # Web OAuth client. Runs only when both STG_* repository variables are set.
+      - name: Authenticate to Google Cloud (staging)
+        if: vars.STG_DEPLOY_SA != '' && vars.STG_WIF_PROVIDER != ''
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.STG_WIF_PROVIDER }}
+          service_account: ${{ vars.STG_DEPLOY_SA }}
+      - name: Set up Cloud SDK (staging)
+        if: vars.STG_DEPLOY_SA != '' && vars.STG_WIF_PROVIDER != ''
+        uses: google-github-actions/setup-gcloud@v3
+      - name: Deploy to Cloud Storage (staging)
+        if: vars.STG_DEPLOY_SA != '' && vars.STG_WIF_PROVIDER != ''
+        env:
+          STG_BUCKET: writeopia-staging-webapp
+        run: |
+          gsutil -m -h "Cache-Control:public,max-age=31536000,immutable" rsync -r build/client/assets "gs://$STG_BUCKET/assets"
+          gsutil -m rsync -r -d -x '^assets/' build/client "gs://$STG_BUCKET"
+          gsutil setmeta -h "Cache-Control:no-cache" "gs://$STG_BUCKET/index.html"
+      - name: Invalidate Cloud CDN cache (staging)
+        if: vars.STG_DEPLOY_SA != '' && vars.STG_WIF_PROVIDER != ''
+        run: |
+          gcloud compute url-maps invalidate-cdn-cache writeopia-staging-lb-https --path "/index.html" --async --project=writeopia-staging
