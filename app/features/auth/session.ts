@@ -116,6 +116,7 @@ export const paths = {
   workspaces: "/workspaces",
   accountDeletionStarted: "/account-deletion-started",
   paywall: "/subscribe",
+  backToApp: "/back-to-app",
   app: "/app",
 } as const;
 

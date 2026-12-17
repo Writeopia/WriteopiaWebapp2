@@ -138,6 +138,15 @@ export const en = {
   paywallCheckAgain: "I've subscribed – check again",
   paywallNotSubscribed: "We couldn't find a subscription for this account yet.",
   paywallCheckFailed: "Could not check your subscription. Please try again.",
+
+  // Back to the app (after a Checkout opened from the desktop app)
+  backToAppPaidTitle: "Payment received",
+  backToAppPaidDescription:
+    "Thank you for subscribing! Go back to the Writeopia app: it continues on its own as soon as the payment is confirmed.",
+  backToAppCancelledTitle: "Payment cancelled",
+  backToAppCancelledDescription:
+    "Nothing was charged. Go back to the Writeopia app to subscribe whenever you like.",
+  backToAppClose: "You can close this tab.",
   paywallTryAppsTitle: "Try Writeopia for free",
   paywallTryAppsDescription:
     "The desktop and mobile apps have a free offline space: your documents stay on your device and no account is needed.",
