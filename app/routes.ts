@@ -18,6 +18,7 @@ export default [
   route("workspaces", "routes/workspaces.tsx"),
   route("account-deletion-started", "routes/account-deletion-started.tsx"),
   route("subscribe", "routes/paywall.tsx"),
+  route("back-to-app", "routes/back-to-app.tsx"),
   route("site/:documentId", "routes/site.tsx"),
 
   route("app", "routes/app/layout.tsx", [
