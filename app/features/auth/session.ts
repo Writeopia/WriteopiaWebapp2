@@ -114,6 +114,7 @@ export const paths = {
   forgotPasswordNew: "/auth/forgot-password/new",
   resetPassword: "/auth/reset-password",
   workspaces: "/workspaces",
+  workspaceAssistant: "/workspaces/new",
   accountDeletionStarted: "/account-deletion-started",
   paywall: "/subscribe",
   backToApp: "/back-to-app",

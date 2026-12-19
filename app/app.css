@@ -118,6 +118,41 @@ body {
   }
 }
 
+/* The workspace assistant: lines that appear once the one above is typed, and its thinking dots. */
+@keyframes wr-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.wr-reveal {
+  animation: wr-reveal 220ms ease-out;
+}
+
+@keyframes wr-thinking {
+  from {
+    opacity: 0.25;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.wr-thinking-dot {
+  animation: wr-thinking 500ms ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wr-reveal {
+    animation: none;
+  }
+
+  .wr-thinking-dot {
+    animation-duration: 1500ms;
+  }
+}
+
 /* The editor: what spansToDom writes inside the blocks. */
 .wr-editable {
   caret-color: var(--wr-accent);

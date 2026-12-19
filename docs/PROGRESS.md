@@ -19,6 +19,33 @@ Entry template:
 
 ---
 
+## 2026-12-19 — Workspaces — Workspace assistant
+
+Port of `application/features/workspace_assistant` of the Writeopia repository.
+
+**Done**
+
+- "Create workspace" on `/workspaces` opens `/workspaces/new`: the AI asks how the workspace
+  will be used (`POST /api/ai/workspace-interview/next`), one question at a time with options
+  and a free-text answer, then proposes folders and template documents. Folders and documents
+  can be removed from the proposal; the workspace is named (3–30 characters) and created with
+  `POST /api/ai/workspace-interview/workspace`, which adds the Tutorials folder.
+- The interview is kept in localStorage per user and resumes where it was left. Skip returns to
+  the list with the old name dialog open; Back keeps the interview for later.
+
+**Decisions**
+
+- Unlike the Compose web target, which skips the assistant, the web app uses it: the interview
+  state is small and kept in localStorage.
+- After creating, the app returns to the workspace list, as the Kotlin app does.
+
+**Verified**
+
+- `eslint app test`, `prettier --check .`, `tsc --noEmit`, `vitest run` (711 passed) and
+  `react-router build` pass. Not checked in a browser against a real backend.
+
+---
+
 ## 2026-12-02 — M8 — Web presentations
 
 Implements the presentations part of `docs/plan/07-ai.md`, rewritten for the presentations the

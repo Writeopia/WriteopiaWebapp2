@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
@@ -61,7 +61,19 @@ describe("ChooseWorkspace", () => {
     expect(await screen.findByText(/You have no workspaces yet/)).toBeInTheDocument();
   });
 
-  it("creates a workspace and shows it in the list", async () => {
+  it("opens the workspace assistant to create a workspace", async () => {
+    withWorkspaces([aWorkspace()]);
+    renderRoute(ChooseWorkspace, {
+      path: paths.workspaces,
+      destinations: [paths.workspaceAssistant],
+    });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Create workspace" }));
+
+    expect(await screen.findByText(`at ${paths.workspaceAssistant}`)).toBeInTheDocument();
+  });
+
+  it("creates a workspace by name after the assistant was skipped", async () => {
     const workspaces = [aWorkspace({ id: "w1", name: "Personal" })];
     const created: unknown[] = [];
     server.use(
@@ -73,10 +85,9 @@ describe("ChooseWorkspace", () => {
         return new HttpResponse(null, { status: 201 });
       }),
     );
-    renderRoute(ChooseWorkspace, { path: paths.workspaces });
+    renderRoute(ChooseWorkspace, { path: paths.workspaces, state: { createWorkspace: true } });
 
-    await userEvent.click(await screen.findByRole("button", { name: "Create workspace" }));
-    const dialog = screen.getByRole("dialog", { name: "Create workspace" });
+    const dialog = await screen.findByRole("dialog", { name: "Create workspace" });
     expect(within(dialog).getByRole("button", { name: "Create" })).toBeDisabled();
 
     await userEvent.type(within(dialog).getByLabelText("Workspace name"), " Team ");
@@ -87,15 +98,44 @@ describe("ChooseWorkspace", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  it("shows the new workspace when it is created before the list first loads", async () => {
+    const workspaces = [aWorkspace({ id: "w1", name: "Personal" })];
+    let release = () => undefined as void;
+    const firstLoad = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let loads = 0;
+    server.use(
+      http.get(apiUrl("/workspace/user"), async () => {
+        loads += 1;
+        const snapshot = [...workspaces];
+        if (loads === 1) await firstLoad;
+        return HttpResponse.json(snapshot);
+      }),
+      http.post(apiUrl("/workspace/create"), async ({ request }) => {
+        const body = (await request.json()) as { name: string };
+        workspaces.push(aWorkspace({ id: "w2", name: body.name, documentCount: 0 }));
+        return new HttpResponse(null, { status: 201 });
+      }),
+    );
+    renderRoute(ChooseWorkspace, { path: paths.workspaces, state: { createWorkspace: true } });
+
+    await userEvent.type(await screen.findByLabelText("Workspace name"), "Team");
+    await userEvent.click(screen.getByRole("button", { name: "Create" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    release();
+
+    expect(await screen.findByRole("button", { name: /Team/ })).toBeInTheDocument();
+  });
+
   it("says so when the workspace cannot be created", async () => {
     withWorkspaces([aWorkspace()]);
     server.use(
       http.post(apiUrl("/workspace/create"), () => new HttpResponse("nope", { status: 500 })),
     );
-    renderRoute(ChooseWorkspace, { path: paths.workspaces });
+    renderRoute(ChooseWorkspace, { path: paths.workspaces, state: { createWorkspace: true } });
 
-    await userEvent.click(await screen.findByRole("button", { name: "Create workspace" }));
-    await userEvent.type(screen.getByLabelText("Workspace name"), "Team");
+    await userEvent.type(await screen.findByLabelText("Workspace name"), "Team");
     await userEvent.click(screen.getByRole("button", { name: "Create" }));
 
     expect(await screen.findByText("Failed to create workspace")).toBeInTheDocument();
