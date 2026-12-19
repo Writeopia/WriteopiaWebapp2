@@ -109,6 +109,31 @@ export const en = {
   roleEditor: "Editor",
   changeWorkspace: "Change workspace",
 
+  // Workspace assistant
+  waEyebrow: "Workspace assistant",
+  waGreeting: "Hi, let's create your workspace",
+  waGreetingDesc: "I'll ask a few quick questions to understand how you'll use it.",
+  waCreate: "Create",
+  waSkip: "Skip",
+  waFirstQuestion: "What are you using Writeopia for?",
+  waOptionWork: "Work. For my company",
+  waOptionPersonal: "General personal use",
+  waOptionDiary: "Diary",
+  waOptionDescribe: "I would like to describe it",
+  waDescribePlaceholder: "Tell me in your own words",
+  waSend: "Send",
+  waThinking: "Thinking…",
+  waProposalTitle: "Here's the workspace I'd create",
+  waProposalHint: "You can rename, move or delete any of it later.",
+  waTutorialsDesc: "How to use Writeopia",
+  waRemoveFolder: "Remove folder {name}",
+  waRemoveDocument: "Remove document {name}",
+  waCreateWorkspace: "Create workspace",
+  waNameRules: "Use 3 to 30 characters.",
+  waError: "The assistant couldn't answer. Check your connection and try again.",
+  waStartOver: "Start over",
+  waTryAgain: "Try again",
+
   // Paywall
   paywallTitle: "Subscribe to Writeopia",
   paywallDescription:

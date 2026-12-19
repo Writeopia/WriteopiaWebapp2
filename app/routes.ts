@@ -16,6 +16,7 @@ export default [
 
   route("auth/reset-password", "routes/auth/reset-password.tsx"),
   route("workspaces", "routes/workspaces.tsx"),
+  route("workspaces/new", "routes/workspace-assistant.tsx"),
   route("account-deletion-started", "routes/account-deletion-started.tsx"),
   route("subscribe", "routes/paywall.tsx"),
   route("back-to-app", "routes/back-to-app.tsx"),

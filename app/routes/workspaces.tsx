@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useState } from "react";
-import { useNavigate } from "react-router";
+import { type FormEvent, useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router";
 
 import { t } from "~/core/i18n";
 import type { Workspace } from "~/core/models";
@@ -10,14 +10,26 @@ import { paths, requireSession } from "~/features/auth/session";
 import { useLogout } from "~/features/auth/useLogout";
 import { createWorkspace, selectWorkspace, workspacesQuery } from "~/features/workspaces/api";
 
+import type { WorkspacesLocationState } from "./workspace-assistant";
+
 export const clientLoader = requireSession;
 
-/** The workspaces of the user: picking one opens the app in it. */
+/**
+ * The workspaces of the user: picking one opens the app in it. "Create workspace" opens the
+ * workspace assistant; the name dialog opens when the person skips it.
+ */
 export default function ChooseWorkspace() {
   const navigate = useNavigate();
+  const location = useLocation();
   const logout = useLogout();
   const workspaces = useQuery(workspacesQuery);
-  const [creating, setCreating] = useState(false);
+  const skippedAssistant = (location.state as WorkspacesLocationState)?.createWorkspace === true;
+  const [creating, setCreating] = useState(skippedAssistant);
+
+  // Opened once: a reload or a return to this page does not open the dialog again.
+  useEffect(() => {
+    if (skippedAssistant) void navigate(location.pathname, { replace: true, state: null });
+  }, [skippedAssistant, navigate, location.pathname]);
 
   const open = (workspace: Workspace) => {
     selectWorkspace(workspace.id);
@@ -81,7 +93,7 @@ export default function ChooseWorkspace() {
               </li>
             ))}
           </ul>
-          <Button variant="secondary" onClick={() => setCreating(true)}>
+          <Button variant="secondary" onClick={() => void navigate(paths.workspaceAssistant)}>
             {t("createWorkspace")}
           </Button>
         </>
