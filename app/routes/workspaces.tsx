@@ -111,6 +111,9 @@ function CreateWorkspaceDialog({ open, onClose }: { open: boolean; onClose: () =
   const create = useMutation({
     mutationFn: () => createWorkspace(name.trim()),
     onSuccess: async () => {
+      // The dialog may open before the list first loads: a fetch still running then would be
+      // reused by the invalidation and answer the list without the new workspace.
+      await queryClient.cancelQueries({ queryKey: workspacesQuery.queryKey });
       await queryClient.invalidateQueries({ queryKey: workspacesQuery.queryKey });
       setName("");
       onClose();

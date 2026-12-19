@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { queryClient } from "~/core/query/queryClient";
 import { type AiFailure, aiFailure } from "~/features/ai/api";
+import { workspacesQuery } from "~/features/workspaces/api";
 
 import {
   createWorkspaceFromInterview,
@@ -99,6 +101,8 @@ export function useWorkspaceAssistant({
 
   const askController = useRef<AbortController | null>(null);
   const exited = useRef(false);
+  /** False once the screen is gone: what finishes later must not act on it anymore. */
+  const active = useRef(true);
   const onExitRef = useRef(onExit);
   useEffect(() => {
     onExitRef.current = onExit;
@@ -148,8 +152,12 @@ export function useWorkspaceAssistant({
 
   // An interview saved after an answer but before the AI's reply asks again on open.
   useEffect(() => {
+    active.current = true;
     if (view.kind === "thinking") askNext();
-    return () => askController.current?.abort();
+    return () => {
+      active.current = false;
+      askController.current?.abort();
+    };
     // Only on open: later asks are started by the actions below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -227,23 +235,57 @@ export function useWorkspaceAssistant({
     [editProposal],
   );
 
-  /** Creates the workspace named [name] (3 to 30 characters, checked by the screen). */
+  /** The name typed for the workspace, kept with the proposal so it is there on return. */
+  const rename = useCallback(
+    (name: string) => {
+      if (view.kind !== "proposal" || view.creating) return;
+      update({ ...interview.current, workspaceName: name });
+    },
+    [view, update],
+  );
+
+  /**
+   * Creates the workspace named [name] (3 to 30 characters, checked by the screen). The person
+   * may leave while it is made: the interview is then marked done only if it is still the one
+   * saved (not started over since), and only a screen still open leaves the assistant.
+   */
   const create = useCallback(
     (name: string) => {
       if (view.kind !== "proposal" || view.creating) return;
       const proposal = view;
       const trimmed = name.trim();
+      update({ ...interview.current, workspaceName: trimmed });
+      const draft = interview.current;
       setView({ ...proposal, creating: true, createFailed: false });
 
       createWorkspaceFromInterview(trimmed, proposal.structure)
         .then((workspaceId) => {
-          update({ ...interview.current, status: "COMPLETED", workspaceName: trimmed });
-          exit({ kind: "created", workspaceId });
+          if (loadInterview(userId)?.updatedAt === draft.updatedAt) {
+            update({ ...draft, status: "COMPLETED" });
+          }
+          if (active.current) {
+            exit({ kind: "created", workspaceId });
+          } else {
+            void queryClient.invalidateQueries({ queryKey: workspacesQuery.queryKey });
+          }
         })
-        .catch(() => setView({ ...proposal, creating: false, createFailed: true }));
+        .catch(() => {
+          if (active.current) setView({ ...proposal, creating: false, createFailed: true });
+        });
     },
-    [view, update, exit],
+    [view, update, exit, userId],
   );
 
-  return { view, start, skip, startOver, answer, retry, removeFolder, removeDocument, create };
+  return {
+    view,
+    start,
+    skip,
+    startOver,
+    answer,
+    retry,
+    removeFolder,
+    removeDocument,
+    rename,
+    create,
+  };
 }

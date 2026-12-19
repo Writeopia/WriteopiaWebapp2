@@ -1,8 +1,9 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { queryClient } from "~/core/query/queryClient";
 import { paths, setSessionUser } from "~/features/auth/session";
 import { saveInterview } from "~/features/workspace-assistant/api";
 
@@ -208,5 +209,77 @@ describe("WorkspaceAssistant", () => {
 
     expect(screen.getByRole("heading", { name: "Hi, let's create your workspace" })).toBeVisible();
     expect(storedInterview()).toMatchObject({ status: "IN_PROGRESS", answers: [] });
+  });
+
+  it("keeps the name typed for the workspace when the person leaves and comes back", async () => {
+    saveInterview("user-1", {
+      status: "IN_PROGRESS",
+      answers: [{ question: "Q", answer: "A" }],
+      structure,
+      workspaceName: "My Work",
+      updatedAt: 1,
+    });
+    const { unmount } = render();
+
+    await userEvent.clear(screen.getByLabelText("Workspace name"));
+    await userEvent.type(screen.getByLabelText("Workspace name"), "Studio");
+    unmount();
+    render();
+
+    expect(screen.getByLabelText("Workspace name")).toHaveValue("Studio");
+  });
+
+  describe("leaving while the workspace is being created", () => {
+    function createWhenReleased() {
+      let release = () => undefined as void;
+      const released = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      server.use(
+        http.post(CREATE, async () => {
+          await released;
+          return HttpResponse.json({ workspaceId: "w9" }, { status: 201 });
+        }),
+      );
+      return () => release();
+    }
+
+    async function createThenLeave() {
+      saveInterview("user-1", {
+        status: "IN_PROGRESS",
+        answers: [{ question: "Q", answer: "A" }],
+        structure,
+        workspaceName: "Team",
+        updatedAt: 1,
+      });
+      render();
+      await userEvent.click(screen.getByRole("button", { name: "Create workspace" }));
+      await userEvent.click(screen.getByRole("button", { name: "Back" }));
+      expect(await screen.findByText(`at ${paths.workspaces}`)).toBeInTheDocument();
+    }
+
+    it("marks the interview done and refreshes the list", async () => {
+      const release = createWhenReleased();
+      const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+      await createThenLeave();
+
+      release();
+
+      await vi.waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["workspaces"] }));
+      expect(storedInterview()?.status).toBe("COMPLETED");
+    });
+
+    it("leaves alone an interview started over since", async () => {
+      const release = createWhenReleased();
+      const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+      await createThenLeave();
+      const newer = { status: "IN_PROGRESS" as const, answers: [], updatedAt: Date.now() + 1000 };
+      saveInterview("user-1", newer);
+
+      release();
+
+      await vi.waitFor(() => expect(invalidate).toHaveBeenCalled());
+      expect(storedInterview()).toEqual(newer);
+    });
   });
 });

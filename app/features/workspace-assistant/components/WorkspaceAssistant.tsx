@@ -93,6 +93,7 @@ function AssistantBody({
           onCreate={assistant.create}
           onRemoveFolder={assistant.removeFolder}
           onRemoveDocument={assistant.removeDocument}
+          onRename={assistant.rename}
           onStartOver={assistant.startOver}
         />
       );
@@ -327,12 +328,14 @@ function Proposal({
   onCreate,
   onRemoveFolder,
   onRemoveDocument,
+  onRename,
   onStartOver,
 }: {
   view: Extract<AssistantView, { kind: "proposal" }>;
   onCreate: (name: string) => void;
   onRemoveFolder: (path: number[]) => void;
   onRemoveDocument: (folderPath: number[], index: number) => void;
+  onRename: (name: string) => void;
   onStartOver: () => void;
 }) {
   const [typed, setTyped] = useState(false);
@@ -371,6 +374,7 @@ function Proposal({
             onChange={(event) => {
               setName(event.target.value);
               setInvalidName(false);
+              onRename(event.target.value);
             }}
           />
           <FormError message={view.createFailed ? t("createWorkspaceFailed") : null} />
