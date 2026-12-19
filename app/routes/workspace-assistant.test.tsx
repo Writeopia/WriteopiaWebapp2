@@ -252,10 +252,10 @@ describe("WorkspaceAssistant", () => {
         workspaceName: "Team",
         updatedAt: 1,
       });
-      render();
+      const { unmount } = render();
       await userEvent.click(screen.getByRole("button", { name: "Create workspace" }));
-      await userEvent.click(screen.getByRole("button", { name: "Back" }));
-      expect(await screen.findByText(`at ${paths.workspaces}`)).toBeInTheDocument();
+      // The browser's back button: the screen goes away while the workspace is made.
+      unmount();
     }
 
     it("marks the interview done and refreshes the list", async () => {

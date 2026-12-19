@@ -1,4 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
+import { Mail } from "lucide-react";
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 
@@ -38,6 +39,7 @@ export default function ConfirmEmail() {
       {!emailFromLogin && (
         <TextField
           label={t("email")}
+          leading={<Mail size={16} aria-hidden />}
           type="email"
           autoComplete="email"
           value={email}

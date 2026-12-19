@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronRight, FileText, Folder, Pencil, Sparkles, Trash2 } from "lucide-react";
+import { ChevronRight, FileText, Folder, Pencil, Sparkles, Trash2 } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 
 import { t } from "~/core/i18n";
@@ -22,8 +22,6 @@ const TYPING_MS_PER_CHARACTER = 18;
 
 type WorkspaceAssistantProps = {
   userId: string;
-  /** Leaves and keeps the interview for later. */
-  onClose: () => void;
   /** Called once the person skipped or created the workspace. */
   onExit: (exit: AssistantExit) => void;
 };
@@ -33,7 +31,7 @@ type WorkspaceAssistantProps = {
  * how the new workspace will be used, then proposes its folders and documents. A card in the
  * middle of the window on a large screen, the whole width on a phone.
  */
-export function WorkspaceAssistant({ userId, onClose, onExit }: WorkspaceAssistantProps) {
+export function WorkspaceAssistant({ userId, onExit }: WorkspaceAssistantProps) {
   const assistant = useWorkspaceAssistant({ userId, onExit });
   const { view } = assistant;
 
@@ -43,19 +41,11 @@ export function WorkspaceAssistant({ userId, onClose, onExit }: WorkspaceAssista
   };
 
   return (
-    <main className="relative flex min-h-full items-start justify-center p-4 sm:items-center sm:p-6">
-      <button
-        type="button"
-        onClick={onClose}
-        className="absolute top-3 left-3 flex items-center gap-1 rounded-md px-2 py-1 text-sm text-on-bg hover:bg-options-selector"
-      >
-        <ArrowLeft size={16} aria-hidden />
-        {t("back")}
-      </button>
-
+    // No back button: the browser's goes back to the list, and the interview is kept for later.
+    <main className="flex min-h-full items-start justify-center p-4 sm:items-center sm:p-6">
       <section
         aria-label={t("waEyebrow")}
-        className="mt-10 flex w-full max-w-[560px] flex-col gap-6 rounded-lg border border-card-border bg-card-bg p-6 sm:my-12 sm:p-8"
+        className="flex w-full max-w-[560px] flex-col gap-6 rounded-lg border border-card-border bg-card-bg p-6 sm:my-12 sm:p-8"
       >
         <AssistantHeader />
         <AssistantBody

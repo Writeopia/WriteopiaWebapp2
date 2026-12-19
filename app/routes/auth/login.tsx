@@ -1,4 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
+import { Lock, Mail } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router";
 
@@ -88,6 +89,7 @@ export default function Login() {
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
         <TextField
           label={t("emailOrUsername")}
+          leading={<Mail size={16} aria-hidden />}
           autoComplete="username"
           autoCapitalize="none"
           value={identifier}
@@ -95,6 +97,7 @@ export default function Login() {
         />
         <PasswordField
           label={t("password")}
+          leading={<Lock size={16} aria-hidden />}
           autoComplete="current-password"
           value={password}
           onChange={(event) => setPassword(event.target.value)}

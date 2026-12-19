@@ -34,7 +34,7 @@ export default function ResetPassword() {
   };
 
   return (
-    <AuthCard title={t("resetPassword")} subtitle={t("typeNewPassword")} backTo={paths.start}>
+    <AuthCard title={t("resetPassword")} subtitle={t("typeNewPassword")}>
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
         <NewPasswordFields
           password={password}

@@ -1,3 +1,4 @@
+import { Hash } from "lucide-react";
 import { type FormEvent, useState } from "react";
 
 import { t } from "~/core/i18n";
@@ -30,6 +31,7 @@ export function CodeForm({ onVerify, onResend, verifying, resending, error }: Co
     <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
       <TextField
         label={t("enterCode")}
+        leading={<Hash size={16} aria-hidden />}
         inputMode="numeric"
         autoComplete="one-time-code"
         maxLength={CODE_LENGTH}

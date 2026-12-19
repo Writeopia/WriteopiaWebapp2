@@ -1,4 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
+import { Mail } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { useNavigate } from "react-router";
 
@@ -29,10 +30,11 @@ export default function ForgotPasswordEmail() {
   };
 
   return (
-    <AuthCard title={t("forgotPasswordTitle")} subtitle={t("enterYourEmail")} backTo={paths.login}>
+    <AuthCard title={t("forgotPasswordTitle")} subtitle={t("enterYourEmail")}>
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
         <TextField
           label={t("email")}
+          leading={<Mail size={16} aria-hidden />}
           type="email"
           autoComplete="email"
           value={email}
