@@ -1,3 +1,5 @@
+import { Lock } from "lucide-react";
+
 import { t } from "~/core/i18n";
 import { TextField } from "~/core/ui";
 
@@ -29,6 +31,7 @@ export function NewPasswordFields({
     <>
       <TextField
         label={t("newPassword")}
+        leading={<Lock size={16} aria-hidden />}
         type="password"
         autoComplete="new-password"
         value={password}
@@ -37,6 +40,7 @@ export function NewPasswordFields({
       <PasswordStrength validation={validatePassword(password)} />
       <TextField
         label={t("repeatPassword")}
+        leading={<Lock size={16} aria-hidden />}
         type="password"
         autoComplete="new-password"
         value={repeated}

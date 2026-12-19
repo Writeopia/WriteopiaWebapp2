@@ -9,6 +9,8 @@ type TextFieldProps = InputHTMLAttributes<HTMLInputElement> & {
   hint?: string;
   /** Placed inside the field, at its end, such as a button that acts on the value. */
   trailing?: ReactNode;
+  /** A small icon inside the field, at its start, that says what goes in it. */
+  leading?: ReactNode;
 };
 
 export function TextField({
@@ -16,6 +18,7 @@ export function TextField({
   error,
   hint,
   trailing,
+  leading,
   className,
   id,
   ...rest
@@ -40,9 +43,15 @@ export function TextField({
             "disabled:cursor-not-allowed disabled:opacity-50",
             error ? "border-error" : "border-card-border",
             trailing ? "pr-10" : undefined,
+            leading ? "pl-9" : undefined,
           )}
           {...rest}
         />
+        {leading && (
+          <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-text-lighter">
+            {leading}
+          </div>
+        )}
         {trailing && (
           <div className="absolute inset-y-0 right-0 flex items-center pr-1">{trailing}</div>
         )}

@@ -36,11 +36,5 @@ export default function WorkspaceAssistantRoute() {
       .finally(() => backToList());
   };
 
-  return (
-    <WorkspaceAssistant
-      userId={user?.id ?? "anonymous"}
-      onClose={() => backToList()}
-      onExit={onExit}
-    />
-  );
+  return <WorkspaceAssistant userId={user?.id ?? "anonymous"} onExit={onExit} />;
 }
