@@ -7,7 +7,7 @@ import { storyTypeKey } from "~/core/models";
 import { cn, Spinner } from "~/core/ui";
 import { DrawingBlock } from "~/features/drawing/components/DrawingBlock";
 import { getDocument } from "~/features/menu/api";
-import { documentHeader, previewSteps } from "~/features/menu/components/DocumentPreview";
+import { documentHeader } from "~/features/menu/components/DocumentPreview";
 import { useOptionalWorkspace } from "~/features/workspaces/WorkspaceContext";
 
 import { TitleFrameContext, useEditorActions } from "../components/editorContext";
@@ -300,11 +300,12 @@ function DocumentCardBlock({ block }: { block: Block }) {
     [document?.title, link?.title, block.text].map((value) => value?.trim()).find(Boolean) ??
     t("untitled");
   const header = document ? documentHeader(document) : null;
-  const lines = document
-    ? previewSteps(document, CARD_PREVIEW_LINES + 1)
-        .filter((step) => storyTypeKey(step.type) !== "TITLE")
-        .slice(0, CARD_PREVIEW_LINES)
-    : [];
+  // Only lines with text: media and dividers would take a slot and show nothing.
+  const lines = (document?.content ?? [])
+    .filter((step) => storyTypeKey(step.type) !== "TITLE")
+    .map((step) => ({ id: step.id, text: (step.documentLink?.title ?? step.text ?? "").trim() }))
+    .filter((line) => line.text !== "")
+    .slice(0, CARD_PREVIEW_LINES);
 
   return (
     <button
@@ -328,9 +329,9 @@ function DocumentCardBlock({ block }: { block: Block }) {
       </span>
       <span className="flex min-h-0 flex-col gap-0.5 px-3 py-2">
         <span className="truncate font-medium">{title}</span>
-        {lines.map((step) => (
-          <span key={step.id} className="truncate text-sm text-text-light">
-            {step.documentLink?.title ?? step.text}
+        {lines.map((line) => (
+          <span key={line.id} className="truncate text-sm text-text-light">
+            {line.text}
           </span>
         ))}
       </span>

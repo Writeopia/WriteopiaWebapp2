@@ -107,6 +107,18 @@ describe("indexDocuments", () => {
     expect(index.content.slice(1).map((step) => step.documentLink?.id)).toEqual(["a", "b"]);
   });
 
+  it("counts the documents that could not be read", async () => {
+    const backend = menuBackend({ documents: [document("a", "Alpha")] });
+    ai("Not JSON");
+
+    const result = await indexDocuments(WORKSPACE_ID, ["a", "gone"], "target");
+
+    expect(result).toMatchObject({ kind: "created", missing: 1 });
+    expect(savedIndex(backend).content.flatMap((step) => step.documentLink?.id ?? [])).toEqual([
+      "a",
+    ]);
+  });
+
   it("writes nothing when none of the documents can be read", async () => {
     const backend = menuBackend({ documents: [] });
     ai("{}");

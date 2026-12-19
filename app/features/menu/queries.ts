@@ -5,6 +5,7 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 
 import { ApiError } from "~/core/api";
 import { type StringKey, t } from "~/core/i18n";
@@ -567,19 +568,37 @@ export function useSummarize(onCreated: (document: Document) => void) {
 export function useIndexDocuments(onCreated: (document: Document) => void) {
   const queryClient = useQueryClient();
   const workspaceId = useWorkspace().workspace.id;
+  // The workspace shown when the toast is clicked, which may not be the one indexed.
+  const shownWorkspaceId = useRef(workspaceId);
+  useEffect(() => {
+    shownWorkspaceId.current = workspaceId;
+  }, [workspaceId]);
 
   return useMutation({
     mutationFn: ({ documentIds, folderId }: { documentIds: string[]; folderId: string }) =>
       indexDocuments(workspaceId, documentIds, folderId),
     onSuccess: (result) => {
       switch (result.kind) {
-        case "created":
-          showToast(t("indexCreated"), {
-            kind: "success",
+        case "created": {
+          const message =
+            result.missing > 0
+              ? t("indexCreatedPartly", { count: result.missing })
+              : t("indexCreated");
+          showToast(message, {
+            kind: result.missing > 0 ? "error" : "success",
             duration: UNDO_TOAST_MS,
-            action: { label: t("open"), onClick: () => onCreated(result.document) },
+            action: {
+              label: t("open"),
+              // The index is in the workspace it was made in; another one can't open it.
+              onClick: () => {
+                if (shownWorkspaceId.current === result.document.workspaceId) {
+                  onCreated(result.document);
+                }
+              },
+            },
           });
           break;
+        }
         case "empty":
           showToast(t("indexFailed"), { kind: "error" });
           break;

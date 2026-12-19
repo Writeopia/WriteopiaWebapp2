@@ -257,6 +257,8 @@ export const en = {
   createIndex: "Create an index with AI",
   indexing: "Indexing {count} documents…",
   indexCreated: "The index is ready.",
+  indexCreatedPartly:
+    "The index is ready, but {count} documents could not be read and are not in it.",
   indexFailed: "The index could not be written. Try again.",
   aiUnavailable: "AI is not available.",
   premiumFeature: "Premium Feature",

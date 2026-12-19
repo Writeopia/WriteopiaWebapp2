@@ -275,7 +275,8 @@ export function buildIndexDocument(options: {
 }
 
 export type IndexResult =
-  | { kind: "created"; document: Document }
+  /** [missing]: selected documents that could not be read, so have no card. */
+  | { kind: "created"; document: Document; missing: number }
   /** None of the documents could be read. */
   | { kind: "empty" }
   | { kind: "premiumRequired" };
@@ -308,6 +309,7 @@ export async function indexDocuments(
     );
     if (forbidden) return { kind: "premiumRequired" };
 
+    const missing = loaded.filter((result) => result.status === "rejected").length;
     const documents = loaded.flatMap((result) =>
       result.status === "fulfilled" && !result.value.deleted ? [result.value] : [],
     );
@@ -327,7 +329,7 @@ export async function indexDocuments(
     });
 
     await menuApi.saveDocuments(workspaceId, [document]);
-    return { kind: "created", document };
+    return { kind: "created", document, missing };
   } catch (error) {
     if (error instanceof ApiError && error.isForbidden) return { kind: "premiumRequired" };
     throw error;
