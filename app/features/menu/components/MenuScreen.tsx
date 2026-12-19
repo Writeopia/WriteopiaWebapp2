@@ -40,6 +40,7 @@ import {
   folderPathQuery,
   type MoveTarget,
   presentationsQuery,
+  useIndexDocuments,
   useSummarize,
   workspaceDocumentsQuery,
 } from "../queries";
@@ -144,6 +145,7 @@ export function MenuScreen({ view }: { view: MenuView }) {
   );
 
   const summarize = useSummarize((document) => void navigate(appPaths.document(document.id)));
+  const indexing = useIndexDocuments((document) => void navigate(appPaths.document(document.id)));
 
   const folderId = view.kind === "folder" ? view.folderId : ROOT_FOLDER_ID;
   const clear = () => dispatch({ type: "clear" });
@@ -151,6 +153,12 @@ export function MenuScreen({ view }: { view: MenuView }) {
   const onSummarize = () => {
     showToast(t("summarizing", { count: selectedDocuments.length }));
     summarize.mutate({ documentIds: selectedDocuments.map((entry) => entry.id), folderId });
+    clear();
+  };
+
+  const onIndex = () => {
+    showToast(t("indexing", { count: selectedDocuments.length }));
+    indexing.mutate({ documentIds: selectedDocuments.map((entry) => entry.id), folderId });
     clear();
   };
 
@@ -261,6 +269,7 @@ export function MenuScreen({ view }: { view: MenuView }) {
           count={selected.length}
           hasDocuments={selectedDocuments.length > 0}
           summarizing={summarize.isPending}
+          indexing={indexing.isPending}
           onFavorite={onFavoriteSelection}
           onDuplicate={() => {
             actions.duplicate.mutate(selectedDocuments.map((entry) => entry.id));
@@ -268,6 +277,7 @@ export function MenuScreen({ view }: { view: MenuView }) {
           }}
           onMove={() => openDialog({ type: "move", entries: selected })}
           onSummarize={onSummarize}
+          onIndex={onIndex}
           onDelete={() => openDialog({ type: "delete", entries: selected })}
           onClear={clear}
         />

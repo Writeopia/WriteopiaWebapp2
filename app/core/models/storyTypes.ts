@@ -25,6 +25,8 @@ export const StoryTypes = {
   CODE_BLOCK: { name: "code_block", number: 23 },
   LINK_CARD: { name: "link_card", number: 24 },
   SKELETON: { name: "skeleton", number: 25 },
+  /** A link to a document drawn as a card: its header, its title and its first lines. */
+  DOCUMENT_CARD: { name: "document_card", number: 26 },
   DRAWING: { name: "drawing", number: 100 },
   SPREADSHEET: { name: "spreadsheet", number: 101 },
   SPREADSHEET_ROW: { name: "spreadsheet_row", number: 102 },

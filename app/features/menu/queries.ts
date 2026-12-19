@@ -33,6 +33,7 @@ import {
   patchFolder,
   removeEntries,
 } from "./cache";
+import { indexDocuments } from "./indexer";
 import { entryParentId, entryTitle, type MenuEntry, reparentEntry } from "./model";
 
 /**
@@ -558,6 +559,36 @@ export function useSummarize(onCreated: (document: Document) => void) {
       }
     },
     onError: () => showToast(t("summaryFailed"), { kind: "error" }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: menuKeys.all(workspaceId) }),
+  });
+}
+
+/** Writes an index of documents with the AI: a document with a card for each one. */
+export function useIndexDocuments(onCreated: (document: Document) => void) {
+  const queryClient = useQueryClient();
+  const workspaceId = useWorkspace().workspace.id;
+
+  return useMutation({
+    mutationFn: ({ documentIds, folderId }: { documentIds: string[]; folderId: string }) =>
+      indexDocuments(workspaceId, documentIds, folderId),
+    onSuccess: (result) => {
+      switch (result.kind) {
+        case "created":
+          showToast(t("indexCreated"), {
+            kind: "success",
+            duration: UNDO_TOAST_MS,
+            action: { label: t("open"), onClick: () => onCreated(result.document) },
+          });
+          break;
+        case "empty":
+          showToast(t("indexFailed"), { kind: "error" });
+          break;
+        case "premiumRequired":
+          showToast(t("premiumFeatureMessage"), { kind: "error" });
+          break;
+      }
+    },
+    onError: () => showToast(t("indexFailed"), { kind: "error" }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: menuKeys.all(workspaceId) }),
   });
 }

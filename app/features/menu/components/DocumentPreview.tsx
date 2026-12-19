@@ -39,6 +39,7 @@ export function isPreviewable(step: StoryStep): boolean {
     case "DIVIDER":
       return true;
     case "DOCUMENT_LINK":
+    case "DOCUMENT_CARD":
       return (step.documentLink?.title ?? "").trim() !== "" || hasText(step);
     case "LINK_CARD":
       return hasText(step) || (step.url ?? "") !== "";
@@ -152,6 +153,7 @@ function PreviewStep({ step }: { step: StoryStep }) {
     case "DIVIDER":
       return <hr className="my-1 border-divider" />;
     case "DOCUMENT_LINK":
+    case "DOCUMENT_CARD":
       return <p className="break-words text-link">{step.documentLink?.title ?? text}</p>;
     case "LINK_CARD":
       return <p className="break-words text-link">{text || step.url}</p>;
