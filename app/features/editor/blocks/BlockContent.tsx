@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { ExternalLink, FileText, ImageOff, VideoOff } from "lucide-react";
 import { useContext } from "react";
 
@@ -5,6 +6,9 @@ import { t } from "~/core/i18n";
 import { storyTypeKey } from "~/core/models";
 import { cn, Spinner } from "~/core/ui";
 import { DrawingBlock } from "~/features/drawing/components/DrawingBlock";
+import { getDocument } from "~/features/menu/api";
+import { documentHeader } from "~/features/menu/components/DocumentPreview";
+import { useOptionalWorkspace } from "~/features/workspaces/WorkspaceContext";
 
 import { TitleFrameContext, useEditorActions } from "../components/editorContext";
 import type { Decoration } from "../dom/spansToDom";
@@ -134,6 +138,9 @@ export function BlockContent({ block, readOnly, decorations }: BlockContentProps
 
     case "DOCUMENT_LINK":
       return <DocumentLinkBlock block={block} />;
+
+    case "DOCUMENT_CARD":
+      return <DocumentCardBlock block={block} />;
 
     case "LINK_CARD":
       return <LinkCardBlock block={block} />;
@@ -266,6 +273,74 @@ function DocumentLinkBlock({ block }: { block: Block }) {
     </button>
   );
 }
+
+/** How many lines of the linked document a card shows. */
+const CARD_PREVIEW_LINES = 2;
+
+/**
+ * A link drawn as a wide card, like the cards of the documents menu: the header of the
+ * document (its picture, or its color) on top, then the title and its first lines.
+ */
+function DocumentCardBlock({ block }: { block: Block }) {
+  const { openDocument } = useEditorActions();
+  // Outside the app (a public site) there is no workspace to read the linked document from.
+  const workspaceId = useOptionalWorkspace()?.workspace.id;
+  const link = block.documentLink;
+
+  const preview = useQuery({
+    queryKey: ["documentCard", workspaceId, link?.id],
+    queryFn: ({ signal }) => getDocument(workspaceId!, link!.id, signal),
+    enabled: !!link && !!workspaceId,
+    staleTime: CARD_STALE_MS,
+    retry: false,
+  });
+
+  const document = preview.data;
+  const title =
+    [document?.title, link?.title, block.text].map((value) => value?.trim()).find(Boolean) ??
+    t("untitled");
+  const header = document ? documentHeader(document) : null;
+  // Only lines with text: media and dividers would take a slot and show nothing.
+  const lines = (document?.content ?? [])
+    .filter((step) => storyTypeKey(step.type) !== "TITLE")
+    .map((step) => ({ id: step.id, text: (step.documentLink?.title ?? step.text ?? "").trim() }))
+    .filter((line) => line.text !== "")
+    .slice(0, CARD_PREVIEW_LINES);
+
+  return (
+    <button
+      type="button"
+      disabled={!link}
+      onClick={() => link && openDocument(link.id)}
+      className="my-1 flex h-33 w-70 max-w-full flex-col overflow-hidden rounded-xl border border-card-border bg-card-bg text-left hover:border-accent"
+    >
+      <span
+        aria-hidden
+        className="flex h-12 w-full shrink-0 items-center justify-center bg-options-selector bg-cover bg-center"
+        style={
+          header
+            ? "imageUrl" in header
+              ? { backgroundImage: `url(${JSON.stringify(header.imageUrl)})` }
+              : { backgroundColor: header.color }
+            : undefined
+        }
+      >
+        {!header && <FileText size={22} className="text-text-lighter" />}
+      </span>
+      <span className="flex min-h-0 flex-col gap-0.5 px-3 py-2">
+        <span className="truncate font-medium">{title}</span>
+        {lines.map((line) => (
+          <span key={line.id} className="truncate text-sm text-text-light">
+            {line.text}
+          </span>
+        ))}
+      </span>
+    </button>
+  );
+}
+
+/** The linked documents of the cards are read again after this long. */
+const CARD_STALE_MS = 60_000;
 
 function LinkCardBlock({ block }: { block: Block }) {
   const describing = useEditor((store) => store.describing.has(block.id));

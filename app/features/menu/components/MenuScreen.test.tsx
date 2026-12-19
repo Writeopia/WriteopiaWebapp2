@@ -5,7 +5,7 @@ import { useParams } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 
 import { relativeTime } from "~/core/i18n";
-import { ROOT_FOLDER_ID } from "~/core/models";
+import { type Document, ROOT_FOLDER_ID } from "~/core/models";
 import { readPreference } from "~/core/storage";
 
 import { aDocument, aFolder, aPresentation, aStep, WORKSPACE_ID } from "../../../../test/fixtures";
@@ -519,6 +519,39 @@ describe("MenuScreen, a folder", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Open" }));
     expect(await screen.findByText("at /app/document/summary-1")).toBeInTheDocument();
+  });
+
+  it("indexes the selected documents with the AI and offers to open the index", async () => {
+    const backend = menuBackend({ folders: [work], documents: [groceries, trip] });
+    server.use(
+      http.post(apiUrl("/ai/generate"), () => {
+        const answer = JSON.stringify({
+          title: "My index",
+          sections: [{ heading: "All", documents: [1, 2] }],
+        });
+        const body = `data: ${JSON.stringify({ response: answer, done: true })}\n\n`;
+        return new HttpResponse(body, { headers: { "Content-Type": "text/event-stream" } });
+      }),
+    );
+    renderFolder();
+
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Select Groceries" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Select Trip" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Select Work" }));
+    await userEvent.click(screen.getByRole("button", { name: "Create an index with AI" }));
+
+    expect(await screen.findByText("The index is ready.")).toBeInTheDocument();
+    const saved = backend.calls.findLast((call) => call.path === "/api/docs/workspace/document");
+    const [index] = (saved?.body as { documents: Document[] }).documents;
+    expect(index?.title).toBe("My index");
+    expect(index?.parentId).toBe(ROOT_FOLDER_ID);
+    expect(index?.content.flatMap((step) => step.documentLink?.id ?? [])).toEqual([
+      "groceries",
+      "trip",
+    ]);
+
+    await userEvent.click(screen.getByRole("button", { name: "Open" }));
+    expect(await screen.findByText(`at /app/document/${index?.id}`)).toBeInTheDocument();
   });
 
   it.each([

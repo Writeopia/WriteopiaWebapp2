@@ -1,17 +1,19 @@
-import { Copy, FolderInput, Heart, Trash2, WandSparkles, X } from "lucide-react";
+import { Copy, FolderInput, Heart, LayoutList, Trash2, WandSparkles, X } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { t } from "~/core/i18n";
 
 type SelectionBarProps = {
   count: number;
-  /** Duplicate and Summarize work on documents: they wait for one to be selected. */
+  /** Duplicate, Summarize and Index work on documents: they wait for one to be selected. */
   hasDocuments: boolean;
   summarizing: boolean;
+  indexing: boolean;
   onFavorite: () => void;
   onDuplicate: () => void;
   onMove: () => void;
   onSummarize: () => void;
+  onIndex: () => void;
   onDelete: () => void;
   onClear: () => void;
 };
@@ -44,6 +46,13 @@ export function SelectionBar(props: SelectionBarProps) {
         disabled={!props.hasDocuments || props.summarizing}
       >
         <WandSparkles size={size} aria-hidden />
+      </BarButton>
+      <BarButton
+        label={t("createIndex")}
+        onClick={props.onIndex}
+        disabled={!props.hasDocuments || props.indexing}
+      >
+        <LayoutList size={size} aria-hidden />
       </BarButton>
       <BarButton label={t("delete")} onClick={props.onDelete} danger>
         <Trash2 size={size} aria-hidden />

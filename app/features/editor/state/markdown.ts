@@ -80,6 +80,7 @@ function line(step: StoryStep): string | null {
       return `[${step.text?.trim() ? step.text : url}](${url})`;
     }
     case StoryTypes.DOCUMENT_LINK.number:
+    case StoryTypes.DOCUMENT_CARD.number:
       return step.documentLink?.title ?? step.text ?? null;
     case StoryTypes.EQUATION.number:
       return step.text?.trim() ? `$$${step.text.trim()}$$` : null;

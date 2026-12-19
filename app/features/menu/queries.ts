@@ -5,6 +5,7 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 
 import { ApiError } from "~/core/api";
 import { type StringKey, t } from "~/core/i18n";
@@ -33,6 +34,7 @@ import {
   patchFolder,
   removeEntries,
 } from "./cache";
+import { indexDocuments } from "./indexer";
 import { entryParentId, entryTitle, type MenuEntry, reparentEntry } from "./model";
 
 /**
@@ -558,6 +560,54 @@ export function useSummarize(onCreated: (document: Document) => void) {
       }
     },
     onError: () => showToast(t("summaryFailed"), { kind: "error" }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: menuKeys.all(workspaceId) }),
+  });
+}
+
+/** Writes an index of documents with the AI: a document with a card for each one. */
+export function useIndexDocuments(onCreated: (document: Document) => void) {
+  const queryClient = useQueryClient();
+  const workspaceId = useWorkspace().workspace.id;
+  // The workspace shown when the toast is clicked, which may not be the one indexed.
+  const shownWorkspaceId = useRef(workspaceId);
+  useEffect(() => {
+    shownWorkspaceId.current = workspaceId;
+  }, [workspaceId]);
+
+  return useMutation({
+    mutationFn: ({ documentIds, folderId }: { documentIds: string[]; folderId: string }) =>
+      indexDocuments(workspaceId, documentIds, folderId),
+    onSuccess: (result) => {
+      switch (result.kind) {
+        case "created": {
+          const message =
+            result.missing > 0
+              ? t("indexCreatedPartly", { count: result.missing })
+              : t("indexCreated");
+          showToast(message, {
+            kind: result.missing > 0 ? "error" : "success",
+            duration: UNDO_TOAST_MS,
+            action: {
+              label: t("open"),
+              // The index is in the workspace it was made in; another one can't open it.
+              onClick: () => {
+                if (shownWorkspaceId.current === result.document.workspaceId) {
+                  onCreated(result.document);
+                }
+              },
+            },
+          });
+          break;
+        }
+        case "empty":
+          showToast(t("indexFailed"), { kind: "error" });
+          break;
+        case "premiumRequired":
+          showToast(t("premiumFeatureMessage"), { kind: "error" });
+          break;
+      }
+    },
+    onError: () => showToast(t("indexFailed"), { kind: "error" }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: menuKeys.all(workspaceId) }),
   });
 }

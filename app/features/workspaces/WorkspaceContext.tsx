@@ -22,3 +22,8 @@ export function useWorkspace(): WorkspaceSession {
   if (!session) throw new Error("useWorkspace needs a WorkspaceProvider above it");
   return session;
 }
+
+/** The session, or null outside the app (the public pages of a site). */
+export function useOptionalWorkspace(): WorkspaceSession | null {
+  return useContext(WorkspaceContext);
+}

@@ -254,6 +254,12 @@ export const en = {
   summarizing: "Summarizing {count} documents…",
   summaryCreated: "The summary is ready.",
   summaryFailed: "The summary could not be written. Try again.",
+  createIndex: "Create an index with AI",
+  indexing: "Indexing {count} documents…",
+  indexCreated: "The index is ready.",
+  indexCreatedPartly:
+    "The index is ready, but {count} documents could not be read and are not in it.",
+  indexFailed: "The index could not be written. Try again.",
   aiUnavailable: "AI is not available.",
   premiumFeature: "Premium Feature",
   premiumFeatureMessage:
