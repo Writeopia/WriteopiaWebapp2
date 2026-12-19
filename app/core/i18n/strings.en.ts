@@ -517,6 +517,13 @@ export const en = {
   notesWillBeDeleted: "All your notes will be deleted.",
   deleteAccountTypeEmail: "Type your email ({email}) to confirm.",
   deleteAccountFailed: "Could not delete your account. Please try again.",
+  deleteWorkspace: "Delete workspace",
+  deleteWorkspaceWarning:
+    "Every document, folder and presentation of “{name}” will be deleted, for all its members. This can't be undone.",
+  workspaceNameToConfirm: "Type the name of the workspace to confirm",
+  workspaceNamePlaceholder: "Workspace name",
+  deleteWorkspaceFailed: "Could not delete the workspace. Check your connection and try again.",
+  deleteWorkspaceNotAdmin: "Only an admin of the workspace can delete it.",
   runAiWith: "Run AI with",
   cloudAi: "Cloud AI",
   aiProviderCloudHint: "AI runs on the Writeopia servers and uses your monthly tokens.",
