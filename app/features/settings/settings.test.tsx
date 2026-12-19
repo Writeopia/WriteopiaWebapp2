@@ -254,6 +254,91 @@ describe("the account section", () => {
       "Could not delete your account. Please try again.",
     );
   });
+
+  describe("deleting the workspace", () => {
+    const deletePath = apiUrl(`/docs/workspace/${WORKSPACE_ID}`);
+
+    async function confirmDeletion() {
+      await userEvent.click(screen.getByRole("button", { name: "Delete workspace" }));
+      const confirm = screen.getByRole("dialog", { name: "Delete workspace" });
+      await userEvent.type(
+        within(confirm).getByLabelText("Type the name of the workspace to confirm"),
+        personal.name,
+      );
+      await userEvent.click(within(confirm).getByRole("button", { name: "Confirm" }));
+      return confirm;
+    }
+
+    it("is not offered to an editor", () => {
+      renderAppRoute(Settings, {
+        path: "/app",
+        search: "?settings=account",
+        session: { user, workspace: team },
+      });
+
+      expect(screen.queryByRole("button", { name: "Delete workspace" })).not.toBeInTheDocument();
+    });
+
+    it("asks for the name, deletes the workspace and goes to the workspaces", async () => {
+      let deleted = 0;
+      server.use(
+        http.delete(deletePath, () => {
+          deleted += 1;
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+      renderSettings();
+
+      await userEvent.click(screen.getByRole("button", { name: "Delete workspace" }));
+      const confirm = screen.getByRole("dialog", { name: "Delete workspace" });
+      expect(within(confirm).getByText(/“Personal” will be deleted/)).toBeInTheDocument();
+      const confirmButton = within(confirm).getByRole("button", { name: "Confirm" });
+      const field = within(confirm).getByLabelText("Type the name of the workspace to confirm");
+
+      expect(confirmButton).toBeDisabled();
+      await userEvent.type(field, "Person");
+      expect(confirmButton).toBeDisabled();
+      await userEvent.type(field, "al");
+      expect(confirmButton).toBeEnabled();
+
+      await userEvent.click(confirmButton);
+
+      expect(await screen.findByText(`at ${paths.workspaces}`)).toBeInTheDocument();
+      expect(deleted).toBe(1);
+    });
+
+    it("says when only an admin can delete it", async () => {
+      server.use(http.delete(deletePath, () => new HttpResponse(null, { status: 403 })));
+      renderSettings();
+
+      const confirm = await confirmDeletion();
+
+      expect(await within(confirm).findByRole("alert")).toHaveTextContent(
+        "Only an admin of the workspace can delete it.",
+      );
+    });
+
+    it("asks to check the connection when it fails", async () => {
+      server.use(http.delete(deletePath, () => new HttpResponse(null, { status: 500 })));
+      renderSettings();
+
+      const confirm = await confirmDeletion();
+
+      expect(await within(confirm).findByRole("alert")).toHaveTextContent(
+        "Could not delete the workspace. Check your connection and try again.",
+      );
+    });
+
+    it("counts a workspace gone from the list as deleted", async () => {
+      server.use(http.delete(deletePath, () => new HttpResponse(null, { status: 500 })));
+      renderSettings();
+      server.use(http.get(apiUrl("/workspace/user"), () => HttpResponse.json([team])));
+
+      await confirmDeletion();
+
+      expect(await screen.findByText(`at ${paths.workspaces}`)).toBeInTheDocument();
+    });
+  });
 });
 
 describe("the appearance section", () => {

@@ -29,6 +29,14 @@ export function deleteAccount(): Promise<void> {
   return api.send("DELETE", "/auth/account");
 }
 
+/**
+ * Deletes the workspace with everything in it, for every member. Admins only: the backend
+ * answers 403 to anyone else.
+ */
+export function deleteWorkspace(workspaceId: string): Promise<void> {
+  return api.send("DELETE", `/docs${workspacePath(workspaceId)}`);
+}
+
 // ---------------------------------------------------------------------------------------------
 // Header pictures
 
