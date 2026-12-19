@@ -9,6 +9,7 @@ import {
   type GoogleLoginResult,
   type GoogleSignUp,
   login,
+  type LoginResult,
   loginWithGoogle,
 } from "~/features/auth/api";
 import { AuthCard, FormError } from "~/features/auth/components/AuthCard";
@@ -28,12 +29,13 @@ export default function Login() {
   const [googleFailed, setGoogleFailed] = useState(false);
 
   /** The answer of a password or Google sign-in. */
-  const onResult = (result: GoogleLoginResult) => {
+  const onResult = (result: LoginResult | GoogleLoginResult) => {
     switch (result.kind) {
       case "signedIn":
         setSessionUser(result.user);
         void navigate(paths.start, { replace: true });
         break;
+      // Only a password sign-in: Google has already verified the email.
       case "unconfirmed":
         void navigate(paths.confirmEmail, { state: { email: result.user.email } });
         break;

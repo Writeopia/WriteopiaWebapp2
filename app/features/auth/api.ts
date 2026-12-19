@@ -82,7 +82,7 @@ const googleSignUpSchema = z.object({
 export type GoogleSignUp = z.infer<typeof googleSignUpSchema>;
 
 export type GoogleLoginResult =
-  | LoginResult
+  | Exclude<LoginResult, { kind: "unconfirmed" }>
   /** No account yet: ask for a username and the Terms, then send the token back. */
   | { kind: "signUpRequired"; signUp: GoogleSignUp }
   | { kind: "usernameTaken" };
@@ -108,7 +108,8 @@ export async function loginWithGoogle(request: GoogleLoginRequest): Promise<Goog
       noRenewal,
     );
 
-    return { kind: response.enabled ? "signedIn" : "unconfirmed", user: response.writeopiaUser };
+    // Google has already verified the email, so a Google sign-in never asks to confirm it.
+    return { kind: "signedIn", user: response.writeopiaUser };
   } catch (error) {
     if (!(error instanceof ApiError)) throw error;
     if (error.status === 422) {

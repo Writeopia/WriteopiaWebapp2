@@ -24,6 +24,17 @@ describe("loginWithGoogle", () => {
     expect(result).toEqual({ kind: "signedIn", user: aUser() });
   });
 
+  it("signs in even when the account's email was never confirmed", async () => {
+    server.use(
+      http.post(route, () => HttpResponse.json({ writeopiaUser: aUser(), enabled: false })),
+    );
+
+    expect(await loginWithGoogle({ idToken: "google-token" })).toEqual({
+      kind: "signedIn",
+      user: aUser(),
+    });
+  });
+
   it("asks for a sign-up when the Google account has no account yet", async () => {
     const signUp = {
       idToken: "verified",
