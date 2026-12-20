@@ -122,6 +122,66 @@ export async function loginWithGoogle(request: GoogleLoginRequest): Promise<Goog
   }
 }
 
+const appleSignUpSchema = z.object({
+  signUpToken: z.string(),
+  email: z.string(),
+  name: z.string(),
+  suggestedUsername: z.string(),
+});
+
+/**
+ * An Apple ID with no Writeopia account yet. [signUpToken] is the backend's, sent back with the
+ * username; it expires after 30 minutes. [email] may be a private relay address, and [name] is
+ * empty when Apple shared none.
+ */
+export type AppleSignUp = z.infer<typeof appleSignUpSchema>;
+
+export type AppleLoginResult =
+  | Exclude<LoginResult, { kind: "unconfirmed" }>
+  /** No account yet: ask for a username and the Terms, then send the sign-up token back. */
+  | { kind: "signUpRequired"; signUp: AppleSignUp }
+  | { kind: "usernameTaken" };
+
+export type AppleLoginRequest =
+  /** What Sign in with Apple gave, and the raw nonce whose SHA-256 went into its request. */
+  | {
+      identityToken: string;
+      authorizationCode: string;
+      nonce: string;
+      /** Apple shares the name only on the first authorization. */
+      name?: string;
+    }
+  /** The account of a [signUpRequired] answer. */
+  | { signUpToken: string; username: string; acceptedLegalVersion: string };
+
+/**
+ * Signs in with Apple. On success the backend sets the session cookies. The first sign-in of an
+ * Apple ID answers [signUpRequired]; its token sent back with a username and the legal version
+ * creates the account.
+ */
+export async function loginWithApple(request: AppleLoginRequest): Promise<AppleLoginResult> {
+  try {
+    const response = await api.post(
+      "/auth/login/apple/web",
+      request,
+      authResponseSchema,
+      noRenewal,
+    );
+
+    // Apple has already verified the email: an Apple account is made active.
+    return { kind: "signedIn", user: response.writeopiaUser };
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error;
+    if (error.status === 422) {
+      return { kind: "signUpRequired", signUp: appleSignUpSchema.parse(JSON.parse(error.body)) };
+    }
+    if (error.isConflict && "username" in request) return { kind: "usernameTaken" };
+    if (error.isUnauthorized) return { kind: "invalidCredentials" };
+    if (error.isForbidden) return { kind: "deletionPending" };
+    throw error;
+  }
+}
+
 /** Ends the session: the backend revokes the refresh token and clears the cookies. */
 export function logout(): Promise<void> {
   return api.send("POST", "/auth/logout/web", undefined, noRenewal);

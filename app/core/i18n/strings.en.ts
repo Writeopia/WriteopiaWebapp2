@@ -59,10 +59,12 @@ export const en = {
   invalidCode: "Invalid or expired code. Please try again.",
   usernameTaken: "This username is already taken",
   orContinueWith: "or",
-  googleSignUpTitle: "Choose your username",
-  googleSignUpMessage:
+  externalSignUpTitle: "Choose your username",
+  externalSignUpMessage:
     "This is the first time {email} signs in to Writeopia. Pick a username to create your account.",
   googleSignInFailed: "Google sign-in failed. Try again.",
+  appleSignInFailed: "Apple sign-in failed. Try again.",
+  continueWithApple: "Continue with Apple",
   usernameAvailable: "This username is available",
   usernameRules: "3 to 30 letters, digits, - or _",
   workspaceName: "Workspace name",

@@ -6,18 +6,27 @@ import { Link, useNavigate } from "react-router";
 import { t } from "~/core/i18n";
 import { Button, PasswordField, TextField } from "~/core/ui";
 import {
+  type AppleLoginResult,
   type GoogleLoginResult,
-  type GoogleSignUp,
   login,
   type LoginResult,
+  loginWithApple,
   loginWithGoogle,
 } from "~/features/auth/api";
+import {
+  type AppleCredential,
+  appleServicesId,
+  AppleSignInButton,
+} from "~/features/auth/components/AppleSignInButton";
 import { AuthCard, FormError } from "~/features/auth/components/AuthCard";
+import {
+  type ExternalSignUp,
+  ExternalSignUpDialog,
+} from "~/features/auth/components/ExternalSignUpDialog";
 import {
   GoogleSignInButton,
   googleWebClientId,
 } from "~/features/auth/components/GoogleSignInButton";
-import { GoogleSignUpDialog } from "~/features/auth/components/GoogleSignUpDialog";
 import { paths, setSessionUser } from "~/features/auth/session";
 
 export default function Login() {
@@ -25,26 +34,26 @@ export default function Login() {
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
 
-  const [googleSignUp, setGoogleSignUp] = useState<GoogleSignUp | null>(null);
+  const [externalSignUp, setExternalSignUp] = useState<ExternalSignUp | null>(null);
   const [googleFailed, setGoogleFailed] = useState(false);
+  const [appleFailed, setAppleFailed] = useState(false);
 
-  /** The answer of a password or Google sign-in. */
-  const onResult = (result: LoginResult | GoogleLoginResult) => {
+  /** The answer of a password, Google or Apple sign-in. */
+  const onResult = (result: LoginResult | GoogleLoginResult | AppleLoginResult) => {
     switch (result.kind) {
       case "signedIn":
         setSessionUser(result.user);
         void navigate(paths.start, { replace: true });
         break;
-      // Only a password sign-in: Google has already verified the email.
+      // Only a password sign-in: Google and Apple have already verified the email.
       case "unconfirmed":
         void navigate(paths.confirmEmail, { state: { email: result.user.email } });
         break;
       case "deletionPending":
         void navigate(paths.accountDeletionStarted, { replace: true });
         break;
+      // The first sign-in with Google or Apple is answered from the mutation that knows which.
       case "signUpRequired":
-        setGoogleSignUp(result.signUp);
-        break;
       case "invalidCredentials":
       case "usernameTaken":
         break;
@@ -59,7 +68,20 @@ export default function Login() {
   const googleSignIn = useMutation({
     mutationFn: (idToken: string) => loginWithGoogle({ idToken }),
     onMutate: () => setGoogleFailed(false),
-    onSuccess: onResult,
+    onSuccess: (result) => {
+      if (result.kind === "signUpRequired") {
+        setExternalSignUp({ provider: "google", signUp: result.signUp });
+      } else onResult(result);
+    },
+  });
+
+  const appleSignIn = useMutation({
+    mutationFn: (credential: AppleCredential) => loginWithApple(credential),
+    onSuccess: (result) => {
+      if (result.kind === "signUpRequired") {
+        setExternalSignUp({ provider: "apple", signUp: result.signUp });
+      } else onResult(result);
+    },
   });
 
   const submit = (event: FormEvent) => {
@@ -73,7 +95,9 @@ export default function Login() {
       ? t("loginFailed")
       : googleFailed || googleSignIn.isError || googleSignIn.data?.kind === "invalidCredentials"
         ? t("googleSignInFailed")
-        : null;
+        : appleFailed || appleSignIn.isError || appleSignIn.data?.kind === "invalidCredentials"
+          ? t("appleSignInFailed")
+          : null;
 
   return (
     <AuthCard
@@ -117,25 +141,41 @@ export default function Login() {
         </Button>
       </form>
 
-      {googleWebClientId && (
+      {(Boolean(appleServicesId) || Boolean(googleWebClientId)) && (
         <div className="mt-4 flex flex-col items-center gap-4">
           <div className="flex w-full items-center gap-3 text-sm text-text-lighter">
             <span className="h-px flex-1 bg-divider" />
             {t("orContinueWith")}
             <span className="h-px flex-1 bg-divider" />
           </div>
+          {/* Apple first, at least as prominent as Google (App Store guideline 4.8, as in the apps). */}
+          <AppleSignInButton
+            loading={appleSignIn.isPending}
+            onCredential={(credential) => {
+              // The error shown is the latest sign-in's.
+              setAppleFailed(false);
+              setGoogleFailed(false);
+              googleSignIn.reset();
+              appleSignIn.mutate(credential);
+            }}
+            onError={() => setAppleFailed(true)}
+          />
           <GoogleSignInButton
-            onCredential={(idToken) => googleSignIn.mutate(idToken)}
+            onCredential={(idToken) => {
+              setAppleFailed(false);
+              appleSignIn.reset();
+              googleSignIn.mutate(idToken);
+            }}
             onError={() => setGoogleFailed(true)}
           />
         </div>
       )}
 
-      <GoogleSignUpDialog
-        signUp={googleSignUp}
-        onClose={() => setGoogleSignUp(null)}
+      <ExternalSignUpDialog
+        external={externalSignUp}
+        onClose={() => setExternalSignUp(null)}
         onResult={(result) => {
-          setGoogleSignUp(null);
+          setExternalSignUp(null);
           onResult(result);
         }}
       />
