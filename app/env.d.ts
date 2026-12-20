@@ -8,4 +8,8 @@ interface ImportMetaEnv {
   readonly VITE_COMMIT_SHA: string;
   /** The Web OAuth client of Google sign-in; without it the Google button is not shown. */
   readonly VITE_GOOGLE_WEB_CLIENT_ID?: string;
+  /** The Services ID of Sign in with Apple; without it the Apple button is not shown. */
+  readonly VITE_APPLE_SERVICES_ID?: string;
+  /** The Return URL registered on the Services ID; the login page of this origin when unset. */
+  readonly VITE_APPLE_REDIRECT_URI?: string;
 }

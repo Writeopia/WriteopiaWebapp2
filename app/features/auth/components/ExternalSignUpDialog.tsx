@@ -5,10 +5,13 @@ import { t } from "~/core/i18n";
 import { Button, Dialog, TextField } from "~/core/ui";
 
 import {
+  type AppleLoginResult,
+  type AppleSignUp,
   getLegalDocument,
   type GoogleLoginResult,
   type GoogleSignUp,
   type LegalDocumentType,
+  loginWithApple,
   loginWithGoogle,
 } from "../api";
 import { isValidUsername } from "../password";
@@ -16,26 +19,36 @@ import { FormError } from "./AuthCard";
 import { LegalDocumentDialog } from "./LegalDocumentDialog";
 import { TermsAgreement } from "./TermsAgreement";
 
-type GoogleSignUpDialogProps = {
-  /** The Google account to make an account for; null keeps the dialog closed. */
-  signUp: GoogleSignUp | null;
+/** The first sign-in with Google or Apple of someone with no account yet, as the backend answered. */
+export type ExternalSignUp =
+  { provider: "google"; signUp: GoogleSignUp } | { provider: "apple"; signUp: AppleSignUp };
+
+/** The token sent back to create the account; unique to this sign-in. */
+function tokenOf(external: ExternalSignUp): string {
+  return external.provider === "google" ? external.signUp.idToken : external.signUp.signUpToken;
+}
+
+type ExternalSignUpDialogProps = {
+  /** The account to make; null keeps the dialog closed. */
+  external: ExternalSignUp | null;
   onClose: () => void;
   /** The answer once the account exists (or the sign-in otherwise ends). */
-  onResult: (result: GoogleLoginResult) => void;
+  onResult: (result: GoogleLoginResult | AppleLoginResult) => void;
 };
 
-/** The first sign-in of a Google account: the username of the new account and the Terms. */
-export function GoogleSignUpDialog({ signUp, onClose, onResult }: GoogleSignUpDialogProps) {
-  return signUp ? (
-    <SignUpForm key={signUp.idToken} signUp={signUp} onClose={onClose} onResult={onResult} />
+/** The first sign-in with Google or Apple: the username of the new account and the Terms. */
+export function ExternalSignUpDialog({ external, onClose, onResult }: ExternalSignUpDialogProps) {
+  return external ? (
+    <SignUpForm key={tokenOf(external)} external={external} onClose={onClose} onResult={onResult} />
   ) : null;
 }
 
 function SignUpForm({
-  signUp,
+  external,
   onClose,
   onResult,
-}: GoogleSignUpDialogProps & { signUp: GoogleSignUp }) {
+}: ExternalSignUpDialogProps & { external: ExternalSignUp }) {
+  const { signUp } = external;
   const [username, setUsername] = useState(signUp.suggestedUsername);
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [legalDocument, setLegalDocument] = useState<LegalDocumentType | null>(null);
@@ -44,11 +57,10 @@ function SignUpForm({
     mutationFn: async () => {
       // The version of the texts the user agreed to is the one served right now.
       const terms = await getLegalDocument("terms");
-      return loginWithGoogle({
-        idToken: signUp.idToken,
-        username: username.trim(),
-        acceptedLegalVersion: terms.version,
-      });
+      const account = { username: username.trim(), acceptedLegalVersion: terms.version };
+      return external.provider === "google"
+        ? loginWithGoogle({ idToken: external.signUp.idToken, ...account })
+        : loginWithApple({ signUpToken: external.signUp.signUpToken, ...account });
     },
     onSuccess: (result) => {
       if (result.kind !== "usernameTaken") onResult(result);
@@ -66,7 +78,7 @@ function SignUpForm({
         onClose={() => {
           if (!create.isPending) onClose();
         }}
-        title={t("googleSignUpTitle")}
+        title={t("externalSignUpTitle")}
         actions={
           <>
             <Button variant="secondary" onClick={onClose} disabled={create.isPending}>
@@ -83,7 +95,7 @@ function SignUpForm({
         }
       >
         <div className="flex flex-col gap-4">
-          <p className="text-sm">{t("googleSignUpMessage", { email: signUp.email })}</p>
+          <p className="text-sm">{t("externalSignUpMessage", { email: signUp.email })}</p>
           <TextField
             label={t("username")}
             autoCapitalize="none"
