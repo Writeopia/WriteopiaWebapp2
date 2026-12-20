@@ -135,6 +135,22 @@ export const en = {
   waError: "The assistant couldn't answer. Check your connection and try again.",
   waStartOver: "Start over",
   waTryAgain: "Try again",
+  paAddPresentation: "Presentation",
+  paEyebrow: "Presentation assistant",
+  paFirstQuestion: "How would you like your presentation? Explain it to me.",
+  paDescribePlaceholder:
+    "For example: ten slides on our quarterly results for the board, clean and confident",
+  paBriefTitle: "Here is the presentation I will make",
+  paBriefHint: "Change the title or the description if you like, then create it.",
+  paTitle: "Title",
+  paBrief: "What it will cover",
+  paCreate: "Create presentation",
+  paStartOver: "Start over",
+  paGenerating: "Making your presentation",
+  paDoneTitle: "Your presentation is ready",
+  paOpen: "Open presentation",
+  paDone: "Done",
+  paTitleRules: "Write a title and a description",
 
   // Paywall
   paywallTitle: "Subscribe to Writeopia",

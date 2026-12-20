@@ -273,6 +273,30 @@ export async function generatePresentation(
   return followJob(workspaceId, job, options);
 }
 
+/**
+ * The cloud AI makes a presentation from [brief], what the presentation assistant concluded,
+ * with no document behind it, and the backend publishes it in [folderId] (the top level when
+ * absent). Followed like [generatePresentation]; it counts in the same daily limit.
+ */
+export async function generatePresentationFromBrief(
+  workspaceId: string,
+  { title, brief, folderId }: { title: string; brief: string; folderId?: string },
+  options: FollowOptions = {},
+): Promise<WebPresentation> {
+  let job: PresentationJob;
+  try {
+    job = await api.post(
+      `${workspacePath(workspaceId)}/web-presentations/generate`,
+      { title, brief, folderId: folderId ?? null },
+      jobSchema,
+      { signal: options.signal },
+    );
+  } catch (error) {
+    throw startError(error);
+  }
+  return followJob(workspaceId, job, options);
+}
+
 /** Reads the job every [pollIntervalMs] until it ends, for at most [pollLimitMs]. */
 async function followJob(
   workspaceId: string,

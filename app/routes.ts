@@ -31,5 +31,6 @@ export default [
     route("graph", "routes/app/graph.tsx"),
     route("search", "routes/app/search.tsx"),
     route("notifications", "routes/app/notifications.tsx"),
+    route("presentation-assistant", "routes/app/presentation-assistant.tsx"),
   ]),
 ] satisfies RouteConfig;

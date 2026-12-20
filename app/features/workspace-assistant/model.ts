@@ -1,16 +1,21 @@
 import { z } from "zod";
 
+import {
+  type InterviewAnswer,
+  interviewAnswerSchema,
+  type InterviewQuestion,
+  interviewQuestionSchema,
+} from "~/core/interview";
+
+export type { InterviewAnswer, InterviewQuestion };
+export { interviewAnswerSchema, interviewQuestionSchema };
+
 /**
  * The workspace interview (WorkspaceInterview.kt of common/endpoints): the AI asks how the new
  * workspace will be used, one question at a time, then proposes its folders and template
  * documents. The edits and the preview are ports of StructureEdits.kt and
  * WorkspaceAssistantScreen.kt of the workspace_assistant feature.
  */
-
-export const interviewAnswerSchema = z.object({
-  question: z.string(),
-  answer: z.string(),
-});
 
 export const templateBlockSchema = z.object({
   /** heading, text, bullet or check. */
@@ -58,17 +63,8 @@ export const createFromInterviewResponseSchema = z.object({
   error: z.string().nullish(),
 });
 
-export type InterviewAnswer = z.infer<typeof interviewAnswerSchema>;
 export type WorkspaceStructure = z.infer<typeof workspaceStructureSchema>;
 export type InterviewResponse = z.infer<typeof interviewResponseSchema>;
-
-/** A question and its options; the free-text option is the screen's own. */
-export const interviewQuestionSchema = z.object({
-  text: z.string(),
-  options: z.array(z.string()),
-});
-
-export type InterviewQuestion = z.infer<typeof interviewQuestionSchema>;
 
 /**
  * The interview as this browser keeps it: the questions answered so far, the one waiting for an

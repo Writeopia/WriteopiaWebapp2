@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import {
+  type InterviewProgress,
+  type InterviewQuestion,
+  type InterviewTurn,
+  useInterview,
+} from "~/core/interview";
 import { queryClient } from "~/core/query/queryClient";
 import { type AiFailure, aiFailure } from "~/features/ai/api";
 import { workspacesQuery } from "~/features/workspaces/api";
@@ -12,7 +18,6 @@ import {
 } from "./api";
 import {
   EMPTY_INTERVIEW,
-  type InterviewQuestion,
   type InterviewState,
   withoutDocument,
   withoutFolder,
@@ -41,6 +46,9 @@ export type AssistantView =
 /** How the person left the assistant. */
 export type AssistantExit = { kind: "skipped" } | { kind: "created"; workspaceId: string };
 
+/** What the interview concludes with: the folders and templates, and the name the AI suggests. */
+type WorkspaceProposal = { structure: WorkspaceStructure; workspaceName: string | null };
+
 type Options = {
   userId: string;
   /** The person's languages, preferred first, so the AI asks in them. */
@@ -54,35 +62,22 @@ function browserLanguages(): readonly string[] {
   return navigator.languages.length > 0 ? navigator.languages : [navigator.language];
 }
 
-/** Where a saved interview resumes; null when the AI must be asked for the next step. */
-function viewOf(interview: InterviewState): AssistantView | null {
-  if (interview.pendingQuestion) {
-    return {
-      kind: "asking",
-      question: interview.pendingQuestion,
-      number: interview.answers.length + 1,
-    };
-  }
-  if (interview.structure) return proposalOf(interview, interview.structure);
-  if (interview.answers.length > 0) return null;
-  return { kind: "welcome" };
-}
-
-function proposalOf(interview: InterviewState, structure: WorkspaceStructure): AssistantView {
+function progressOf(saved: InterviewState): InterviewProgress<WorkspaceProposal> {
   return {
-    kind: "proposal",
-    structure,
-    suggestedName: interview.workspaceName ?? "",
-    creating: false,
-    createFailed: false,
+    answers: saved.answers,
+    pendingQuestion: saved.pendingQuestion ?? null,
+    result: saved.structure
+      ? { structure: saved.structure, workspaceName: saved.workspaceName ?? null }
+      : null,
   };
 }
 
 /**
- * The workspace interview. The first question is the app's own (no wait); every answer is saved,
- * then the cloud AI asks the next question or sums up. Everything is kept in this browser after
- * each change, so an interview left half way resumes where it was. The AI ends with the
- * workspace it proposes; [create] makes it with that structure.
+ * The workspace interview, over the shared question logic ([useInterview]). The first question
+ * is the app's own (no wait); every answer is saved, then the cloud AI asks the next question or
+ * sums up. Everything is kept in this browser after each change, so an interview left half way
+ * resumes where it was. The AI ends with the workspace it proposes; [create] makes it with that
+ * structure.
  */
 export function useWorkspaceAssistant({
   userId,
@@ -90,16 +85,14 @@ export function useWorkspaceAssistant({
   now = Date.now,
   onExit,
 }: Options) {
-  const [opened] = useState((): { interview: InterviewState; view: AssistantView } => {
+  const [opened] = useState((): InterviewState => {
     const saved = loadInterview(userId);
-    if (saved?.status !== "IN_PROGRESS")
-      return { interview: EMPTY_INTERVIEW, view: { kind: "welcome" } };
-    return { interview: saved, view: viewOf(saved) ?? { kind: "thinking" } };
+    return saved?.status === "IN_PROGRESS" ? saved : EMPTY_INTERVIEW;
   });
-  const interview = useRef<InterviewState>(opened.interview);
-  const [view, setView] = useState<AssistantView>(opened.view);
+  /** The interview as last saved in this browser. */
+  const saved = useRef<InterviewState>(opened);
+  const [creating, setCreating] = useState({ creating: false, createFailed: false });
 
-  const askController = useRef<AbortController | null>(null);
   const exited = useRef(false);
   /** False once the screen is gone: what finishes later must not act on it anymore. */
   const active = useRef(true);
@@ -107,14 +100,75 @@ export function useWorkspaceAssistant({
   useEffect(() => {
     onExitRef.current = onExit;
   });
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
 
-  const update = useCallback(
+  const store = useCallback(
     (state: InterviewState) => {
-      interview.current = { ...state, updatedAt: now() };
-      saveInterview(userId, interview.current);
+      saved.current = { ...state, updatedAt: now() };
+      saveInterview(userId, saved.current);
     },
     [userId, now],
   );
+
+  const next = useCallback(
+    async (
+      answers: InterviewState["answers"],
+      signal: AbortSignal,
+    ): Promise<InterviewTurn<WorkspaceProposal>> => {
+      const response = await nextInterviewStep(answers, languages(), signal);
+      if (response.structure) {
+        return {
+          kind: "conclusion",
+          result: { structure: response.structure, workspaceName: response.workspaceName ?? null },
+        };
+      }
+      return {
+        kind: "question",
+        question: { text: response.question!, options: response.options },
+      };
+    },
+    [languages],
+  );
+
+  const interview = useInterview<WorkspaceProposal>({
+    next,
+    initial: progressOf(opened),
+    onProgress: (progress) =>
+      store({
+        ...saved.current,
+        status: "IN_PROGRESS",
+        answers: progress.answers,
+        pendingQuestion: progress.pendingQuestion,
+        structure: progress.result?.structure ?? null,
+        workspaceName: progress.result?.workspaceName ?? null,
+      }),
+  });
+  const { step } = interview;
+
+  const view: AssistantView = (() => {
+    switch (step.kind) {
+      case "idle":
+        return { kind: "welcome" };
+      case "asking":
+        return step;
+      case "thinking":
+        return step;
+      case "failed":
+        return { kind: "failed", reason: aiFailure(step.error) };
+      case "concluded":
+        return {
+          kind: "proposal",
+          structure: step.result.structure,
+          suggestedName: step.result.workspaceName ?? "",
+          ...creating,
+        };
+    }
+  })();
 
   const exit = useCallback((value: AssistantExit) => {
     if (exited.current) return;
@@ -122,104 +176,30 @@ export function useWorkspaceAssistant({
     onExitRef.current(value);
   }, []);
 
-  /** Asks the AI what comes next; the view must already show that it is thinking. */
-  const askNext = useCallback(() => {
-    askController.current?.abort();
-    const controller = new AbortController();
-    askController.current = controller;
-
-    nextInterviewStep(interview.current.answers, languages(), controller.signal)
-      .then((response) => {
-        if (controller.signal.aborted) return;
-        if (response.structure) {
-          update({
-            ...interview.current,
-            structure: response.structure,
-            workspaceName: response.workspaceName ?? null,
-          });
-          setView(proposalOf(interview.current, response.structure));
-        } else if (response.question) {
-          const question = { text: response.question, options: response.options };
-          update({ ...interview.current, pendingQuestion: question });
-          setView({ kind: "asking", question, number: interview.current.answers.length + 1 });
-        }
-      })
-      .catch((error: unknown) => {
-        if (controller.signal.aborted) return;
-        setView({ kind: "failed", reason: aiFailure(error) });
-      });
-  }, [languages, update]);
-
-  // An interview saved after an answer but before the AI's reply asks again on open.
-  useEffect(() => {
-    active.current = true;
-    if (view.kind === "thinking") askNext();
-    return () => {
-      active.current = false;
-      askController.current?.abort();
-    };
-    // Only on open: later asks are started by the actions below.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   /** "Create": the interview begins with [firstQuestion]. */
-  const start = useCallback(
-    (firstQuestion: InterviewQuestion) => {
-      if (view.kind !== "welcome") return;
-      update({ ...EMPTY_INTERVIEW, pendingQuestion: firstQuestion });
-      setView({ kind: "asking", question: firstQuestion, number: 1 });
-    },
-    [view.kind, update],
-  );
+  const start = interview.start;
 
   /** "Skip": no interview; the person names the workspace themselves. */
   const skip = useCallback(() => {
-    askController.current?.abort();
-    update({ ...EMPTY_INTERVIEW, status: "SKIPPED" });
+    interview.cancel();
+    store({ ...EMPTY_INTERVIEW, status: "SKIPPED" });
     exit({ kind: "skipped" });
-  }, [update, exit]);
+  }, [interview, store, exit]);
 
   /** "Start over" from the proposal: the interview begins again. */
   const startOver = useCallback(() => {
-    askController.current?.abort();
-    update(EMPTY_INTERVIEW);
-    setView({ kind: "welcome" });
-  }, [update]);
-
-  /** An option, or the text the person wrote in the free-text option. */
-  const answer = useCallback(
-    (text: string) => {
-      const question = interview.current.pendingQuestion;
-      const trimmed = text.trim();
-      if (!question || trimmed === "" || view.kind !== "asking") return;
-
-      update({
-        ...interview.current,
-        answers: [...interview.current.answers, { question: question.text, answer: trimmed }],
-        pendingQuestion: null,
-      });
-      setView({ kind: "thinking" });
-      askNext();
-    },
-    [view.kind, update, askNext],
-  );
-
-  const retry = useCallback(() => {
-    if (view.kind !== "failed") return;
-    setView({ kind: "thinking" });
-    askNext();
-  }, [view.kind, askNext]);
+    setCreating({ creating: false, createFailed: false });
+    interview.reset();
+  }, [interview]);
 
   const editProposal = useCallback(
     (edit: (structure: WorkspaceStructure) => WorkspaceStructure) => {
-      if (view.kind !== "proposal" || view.creating) return;
-      const structure = edit(view.structure);
-      if (structure === view.structure) return;
-
-      update({ ...interview.current, structure });
-      setView({ ...view, structure });
+      if (step.kind !== "concluded" || creating.creating) return;
+      const structure = edit(step.result.structure);
+      if (structure === step.result.structure) return;
+      interview.updateResult({ ...step.result, structure });
     },
-    [view, update],
+    [step, creating.creating, interview],
   );
 
   /** Takes the folder at [path] out of the proposal, with what it holds. */
@@ -238,10 +218,11 @@ export function useWorkspaceAssistant({
   /** The name typed for the workspace, kept with the proposal so it is there on return. */
   const rename = useCallback(
     (name: string) => {
-      if (view.kind !== "proposal" || view.creating) return;
-      update({ ...interview.current, workspaceName: name });
+      if (step.kind !== "concluded" || creating.creating) return;
+      // Kept, not shown: the field holds what is typed.
+      store({ ...saved.current, workspaceName: name });
     },
-    [view, update],
+    [step.kind, creating.creating, store],
   );
 
   /**
@@ -251,17 +232,17 @@ export function useWorkspaceAssistant({
    */
   const create = useCallback(
     (name: string) => {
-      if (view.kind !== "proposal" || view.creating) return;
-      const proposal = view;
+      if (step.kind !== "concluded" || creating.creating) return;
+      const structure = step.result.structure;
       const trimmed = name.trim();
-      update({ ...interview.current, workspaceName: trimmed });
-      const draft = interview.current;
-      setView({ ...proposal, creating: true, createFailed: false });
+      interview.updateResult({ structure, workspaceName: trimmed });
+      const draft = saved.current;
+      setCreating({ creating: true, createFailed: false });
 
-      createWorkspaceFromInterview(trimmed, proposal.structure)
+      createWorkspaceFromInterview(trimmed, structure)
         .then((workspaceId) => {
           if (loadInterview(userId)?.updatedAt === draft.updatedAt) {
-            update({ ...draft, status: "COMPLETED" });
+            store({ ...draft, status: "COMPLETED" });
           }
           if (active.current) {
             exit({ kind: "created", workspaceId });
@@ -270,10 +251,10 @@ export function useWorkspaceAssistant({
           }
         })
         .catch(() => {
-          if (active.current) setView({ ...proposal, creating: false, createFailed: true });
+          if (active.current) setCreating({ creating: false, createFailed: true });
         });
     },
-    [view, update, exit, userId],
+    [step, creating.creating, interview, store, exit, userId],
   );
 
   return {
@@ -281,8 +262,8 @@ export function useWorkspaceAssistant({
     start,
     skip,
     startOver,
-    answer,
-    retry,
+    answer: interview.answer,
+    retry: interview.retry,
     removeFolder,
     removeDocument,
     rename,
