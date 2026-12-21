@@ -1,7 +1,15 @@
-import { ChevronRight, FileText, Folder, Pencil, Sparkles, Trash2 } from "lucide-react";
-import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { FileText, Folder, Trash2 } from "lucide-react";
+import { type FormEvent, useMemo, useState } from "react";
 
 import { t } from "~/core/i18n";
+import {
+  AssistantFrame,
+  InterviewAsking,
+  InterviewFailed,
+  Revealed,
+  ThinkingDots,
+  TypedText,
+} from "~/core/interview";
 import { Button, cn, TextField } from "~/core/ui";
 import { FormError } from "~/features/auth/components/AuthCard";
 
@@ -17,8 +25,6 @@ import {
   type AssistantView,
   useWorkspaceAssistant,
 } from "../useWorkspaceAssistant";
-
-const TYPING_MS_PER_CHARACTER = 18;
 
 type WorkspaceAssistantProps = {
   userId: string;
@@ -42,19 +48,13 @@ export function WorkspaceAssistant({ userId, onExit }: WorkspaceAssistantProps) 
 
   return (
     // No back button: the browser's goes back to the list, and the interview is kept for later.
-    <main className="flex min-h-full items-start justify-center p-4 sm:items-center sm:p-6">
-      <section
-        aria-label={t("waEyebrow")}
-        className="flex w-full max-w-[560px] flex-col gap-6 rounded-lg border border-card-border bg-card-bg p-6 sm:my-12 sm:p-8"
-      >
-        <AssistantHeader />
-        <AssistantBody
-          view={view}
-          onStart={() => assistant.start(firstQuestion)}
-          assistant={assistant}
-        />
-      </section>
-    </main>
+    <AssistantFrame label={t("waEyebrow")}>
+      <AssistantBody
+        view={view}
+        onStart={() => assistant.start(firstQuestion)}
+        assistant={assistant}
+      />
+    </AssistantFrame>
   );
 }
 
@@ -71,11 +71,33 @@ function AssistantBody({
     case "welcome":
       return <Welcome onCreate={onStart} onSkip={assistant.skip} />;
     case "asking":
-      return <Asking key={view.question.text} view={view} onAnswer={assistant.answer} />;
+      return (
+        <InterviewAsking
+          key={view.question.text}
+          question={view.question}
+          onAnswer={assistant.answer}
+          describeLabel={t("waOptionDescribe")}
+          placeholder={t("waDescribePlaceholder")}
+          sendLabel={t("waSend")}
+        />
+      );
     case "thinking":
-      return <ThinkingDots />;
+      return <ThinkingDots label={t("waThinking")} />;
     case "failed":
-      return <Failed reason={view.reason} onRetry={assistant.retry} onSkip={assistant.skip} />;
+      return (
+        <InterviewFailed
+          message={
+            view.reason === "quota"
+              ? t("aiQuotaExceeded")
+              : view.reason === "premium"
+                ? t("aiPremiumOnly")
+                : t("waError")
+          }
+          retryLabel={t("waTryAgain")}
+          onRetry={assistant.retry}
+          secondary={{ label: t("waSkip"), onClick: assistant.skip }}
+        />
+      );
     case "proposal":
       return (
         <Proposal
@@ -88,71 +110,6 @@ function AssistantBody({
         />
       );
   }
-}
-
-function AssistantHeader() {
-  return (
-    <div className="flex items-center gap-3">
-      <span className="flex size-9 items-center justify-center rounded-full bg-selected-bg text-accent">
-        <Sparkles size={18} aria-hidden />
-      </span>
-      <span className="text-xs font-semibold tracking-wider text-accent uppercase">
-        {t("waEyebrow")}
-      </span>
-    </div>
-  );
-}
-
-function prefersReducedMotion(): boolean {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
-/**
- * [text] written out a character at a time, like someone typing; [onDone] once it is all there.
- * Screen readers get the whole text at once, and so does anyone who asked for less motion.
- */
-function TypedText({
-  text,
-  className,
-  onDone,
-}: {
-  text: string;
-  className?: string;
-  onDone?: () => void;
-}) {
-  const [shown, setShown] = useState(() => (prefersReducedMotion() ? text.length : 0));
-  const onDoneRef = useRef(onDone);
-  useEffect(() => {
-    onDoneRef.current = onDone;
-  });
-
-  useEffect(() => {
-    if (shown >= text.length) {
-      onDoneRef.current?.();
-      return;
-    }
-    const timer = window.setTimeout(() => setShown((count) => count + 1), TYPING_MS_PER_CHARACTER);
-    return () => window.clearTimeout(timer);
-  }, [shown, text.length]);
-
-  return (
-    <h2 className={cn("relative", className)}>
-      <span className="sr-only">{text}</span>
-      {/* The whole text, invisible, holds the final height so nothing below jumps. */}
-      <span aria-hidden className="invisible">
-        {text}
-      </span>
-      <span aria-hidden className="absolute inset-0">
-        {text.slice(0, shown)}
-      </span>
-    </h2>
-  );
-}
-
-/** Shown once the line above it is typed, fading in. */
-function Revealed({ visible, children }: { visible: boolean; children: ReactNode }) {
-  if (!visible) return null;
-  return <div className="wr-reveal flex flex-col gap-3">{children}</div>;
 }
 
 function Welcome({ onCreate, onSkip }: { onCreate: () => void; onSkip: () => void }) {
@@ -176,139 +133,6 @@ function Welcome({ onCreate, onSkip }: { onCreate: () => void; onSkip: () => voi
           {t("waSkip")}
         </Button>
       </Revealed>
-    </>
-  );
-}
-
-function Asking({
-  view,
-  onAnswer,
-}: {
-  view: Extract<AssistantView, { kind: "asking" }>;
-  onAnswer: (text: string) => void;
-}) {
-  const [typed, setTyped] = useState(false);
-  const [describing, setDescribing] = useState(false);
-  const [description, setDescription] = useState("");
-
-  const send = (event: FormEvent) => {
-    event.preventDefault();
-    if (description.trim() !== "") onAnswer(description);
-  };
-
-  return (
-    <>
-      <TypedText
-        text={view.question.text}
-        className="text-xl font-semibold"
-        onDone={() => setTyped(true)}
-      />
-      <Revealed visible={typed}>
-        {view.question.options.map((option) => (
-          <AnswerOption key={option} text={option} onClick={() => onAnswer(option)} />
-        ))}
-        <AnswerOption
-          text={t("waOptionDescribe")}
-          icon={<Pencil size={16} aria-hidden className="text-text-lighter" />}
-          selected={describing}
-          onClick={() => setDescribing(true)}
-        />
-        {describing && (
-          <form onSubmit={send} className="flex flex-col gap-3">
-            <textarea
-              // Opened by the person just now: the text goes there.
-              // eslint-disable-next-line jsx-a11y/no-autofocus
-              autoFocus
-              rows={3}
-              aria-label={t("waDescribePlaceholder")}
-              placeholder={t("waDescribePlaceholder")}
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-              className="field-sizing-content min-h-24 w-full resize-none rounded-lg border border-card-border bg-card-bg p-3 text-on-bg placeholder:text-text-lighter focus:border-accent focus:outline-none"
-            />
-            <Button type="submit" disabled={description.trim() === ""}>
-              {t("waSend")}
-            </Button>
-          </form>
-        )}
-      </Revealed>
-    </>
-  );
-}
-
-/** One answer to pick: a bordered row, the accent when chosen. */
-function AnswerOption({
-  text,
-  onClick,
-  icon,
-  selected = false,
-}: {
-  text: string;
-  onClick: () => void;
-  icon?: ReactNode;
-  selected?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={selected || undefined}
-      className={cn(
-        "flex min-h-11 w-full items-center gap-3 rounded-lg border px-4 py-3 text-left text-sm font-medium transition",
-        selected
-          ? "border-accent bg-selected-bg"
-          : "border-card-border hover:border-text-lighter hover:bg-options-selector",
-      )}
-    >
-      {icon}
-      <span className="flex-1">{text}</span>
-      <ChevronRight size={16} aria-hidden className="text-text-lighter" />
-    </button>
-  );
-}
-
-/** Three dots rising in turn while the AI decides what comes next. */
-function ThinkingDots() {
-  return (
-    <div role="status" className="flex items-center gap-2">
-      {[0, 1, 2].map((index) => (
-        <span
-          key={index}
-          aria-hidden
-          className="wr-thinking-dot size-2 rounded-full bg-accent"
-          style={{ animationDelay: `${index * 160}ms` }}
-        />
-      ))}
-      <span className="ml-1 text-sm text-text-lighter">{t("waThinking")}</span>
-    </div>
-  );
-}
-
-function Failed({
-  reason,
-  onRetry,
-  onSkip,
-}: {
-  reason: Extract<AssistantView, { kind: "failed" }>["reason"];
-  onRetry: () => void;
-  onSkip: () => void;
-}) {
-  const message =
-    reason === "quota"
-      ? t("aiQuotaExceeded")
-      : reason === "premium"
-        ? t("aiPremiumOnly")
-        : t("waError");
-
-  return (
-    <>
-      <FormError message={message} />
-      <div className="flex flex-col gap-2">
-        <Button onClick={onRetry}>{t("waTryAgain")}</Button>
-        <Button variant="ghost" onClick={onSkip}>
-          {t("waSkip")}
-        </Button>
-      </div>
     </>
   );
 }

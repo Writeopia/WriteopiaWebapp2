@@ -4,7 +4,12 @@ import { describe, expect, it } from "vitest";
 import { aPresentation, WORKSPACE_ID } from "../../../test/fixtures";
 import { apiUrl } from "../../../test/msw/handlers";
 import { server } from "../../../test/msw/server";
-import { generatePresentation, PresentationError, stageText } from "./api";
+import {
+  generatePresentation,
+  generatePresentationFromBrief,
+  PresentationError,
+  stageText,
+} from "./api";
 
 const GENERATE = apiUrl("/docs/workspace/:ws/document/:documentId/web-presentations/generate");
 const JOB = apiUrl("/docs/workspace/:ws/web-presentation-job/:jobId");
@@ -116,5 +121,44 @@ describe("stageText", () => {
     expect(stageText("planning")).toBe("Planning the presentation…");
     expect(stageText("fixing")).toBe("Fixing what didn't look right…");
     expect(stageText("something new")).toBe("Working…");
+  });
+});
+
+describe("generatePresentationFromBrief", () => {
+  const BRIEF = apiUrl("/docs/workspace/:ws/web-presentations/generate");
+
+  it("sends the title, brief and folder, then follows the job", async () => {
+    const deck = aPresentation({ id: "deck", title: "Pitch" });
+    let body: unknown = null;
+    server.use(
+      http.post(BRIEF, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json(job("queued", { documentId: "" }), { status: 202 });
+      }),
+    );
+    jobReads(job("writing"), job("done", { presentation: deck }));
+    const stages: string[] = [];
+
+    const made = await generatePresentationFromBrief(
+      WORKSPACE_ID,
+      { title: "Pitch", brief: "A short pitch.", folderId: "f1" },
+      { ...instant, onStage: (stage) => stages.push(stage) },
+    );
+
+    expect(made).toEqual(deck);
+    expect(body).toEqual({ title: "Pitch", brief: "A short pitch.", folderId: "f1" });
+    expect(stages).toEqual(["queued", "writing", "done"]);
+  });
+
+  it("answers the backend's reason when the job can't start", async () => {
+    server.use(
+      http.post(BRIEF, () =>
+        HttpResponse.json({ error: "Too many presentations today" }, { status: 429 }),
+      ),
+    );
+
+    await expect(
+      generatePresentationFromBrief(WORKSPACE_ID, { title: "Pitch", brief: "A pitch" }, instant),
+    ).rejects.toThrow("Too many presentations today");
   });
 });

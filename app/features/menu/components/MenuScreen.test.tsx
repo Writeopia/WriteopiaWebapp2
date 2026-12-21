@@ -38,7 +38,7 @@ function renderFolder(folderId = ROOT_FOLDER_ID) {
   return renderAppRoute(FolderScreen, {
     path: appPaths.folder(folderId),
     route: FOLDER_ROUTE,
-    destinations: [DOCUMENT_ROUTE],
+    destinations: [DOCUMENT_ROUTE, "/app/presentation-assistant"],
   });
 }
 
@@ -179,6 +179,19 @@ describe("MenuScreen, a folder", () => {
 
     await screen.findByText(/^at \/app\/document\//);
     expect(backend.state.documents[0]?.parentId).toBe("work");
+  });
+
+  it("opens the presentation assistant for the folder on screen", async () => {
+    menuBackend({ folders: [work] });
+    renderFolder("work");
+    await screen.findByText("This folder is empty.");
+
+    await userEvent.click(screen.getByRole("button", { name: "New" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Presentation" }));
+
+    expect(
+      await screen.findByText("at /app/presentation-assistant?folderId=work"),
+    ).toBeInTheDocument();
   });
 
   it("creates a folder with a name and an icon", async () => {
