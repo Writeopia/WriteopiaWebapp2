@@ -241,7 +241,11 @@ export type FollowOptions = {
   now?: () => number;
 };
 
-export type GenerateOptions = FollowOptions & { folderId?: string };
+export type GenerateOptions = FollowOptions & {
+  folderId?: string;
+  /** Told the job's id once the backend took it, so it can be stopped ([cancelPresentationJob]). */
+  onStarted?: (jobId: string) => void;
+};
 
 const POLL_INTERVAL_MS = 2_000;
 const POLL_LIMIT_MS = 6 * 60 * 1000;
@@ -251,26 +255,45 @@ const MAX_POLL_FAILURES = 3;
  * The cloud AI makes a presentation of the document as a web page and the backend publishes it,
  * in the folder of the document unless [folderId] says otherwise. The document must be saved on
  * the backend. The making runs in the background there: this starts it and follows it, telling
- * each stage to [onStage], until the page is published. Aborting [signal] stops following; the
- * job goes on, and its presentation shows in the documents menu once made.
+ * each stage to [onStage], until the page is published. Aborting [signal] only stops following:
+ * to stop the job itself, pass its id from [onStarted] to [cancelPresentationJob].
  */
 export async function generatePresentation(
   workspaceId: string,
   documentId: string,
-  { folderId, ...options }: GenerateOptions = {},
+  { folderId, onStarted, ...options }: GenerateOptions = {},
 ): Promise<WebPresentation> {
   let job: PresentationJob;
   try {
+    // Not aborted with [signal]: a job the backend takes is then known, and a cancel meanwhile
+    // can stop it there ([onStarted]).
     job = await api.post(
       `${workspacePath(workspaceId)}/document/${encodeURIComponent(documentId)}/web-presentations/generate`,
       { folderId: folderId ?? null },
       jobSchema,
-      { signal: options.signal },
     );
   } catch (error) {
     throw startError(error);
   }
+  onStarted?.(job.id);
+  options.signal?.throwIfAborted();
   return followJob(workspaceId, job, options);
+}
+
+/**
+ * Asks the backend to stop the job: it ends failed and publishes nothing, unless it was
+ * publishing already (then its page stands and shows in the documents menu). Answers the job as
+ * it is after the request.
+ */
+export async function cancelPresentationJob(
+  workspaceId: string,
+  jobId: string,
+): Promise<PresentationJob> {
+  return api.post(
+    `${workspacePath(workspaceId)}/web-presentation-job/${encodeURIComponent(jobId)}/cancel`,
+    {},
+    jobSchema,
+  );
 }
 
 /** Reads the job every [pollIntervalMs] until it ends, for at most [pollLimitMs]. */

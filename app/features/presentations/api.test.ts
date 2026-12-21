@@ -4,10 +4,11 @@ import { describe, expect, it } from "vitest";
 import { aPresentation, WORKSPACE_ID } from "../../../test/fixtures";
 import { apiUrl } from "../../../test/msw/handlers";
 import { server } from "../../../test/msw/server";
-import { generatePresentation, PresentationError, stageText } from "./api";
+import { cancelPresentationJob, generatePresentation, PresentationError, stageText } from "./api";
 
 const GENERATE = apiUrl("/docs/workspace/:ws/document/:documentId/web-presentations/generate");
 const JOB = apiUrl("/docs/workspace/:ws/web-presentation-job/:jobId");
+const CANCEL = apiUrl("/docs/workspace/:ws/web-presentation-job/:jobId/cancel");
 
 const job = (status: string, extra: object = {}) => ({
   id: "job-1",
@@ -108,6 +109,58 @@ describe("generatePresentation", () => {
         pollLimitMs: 5 * 60_000,
       }),
     ).rejects.toThrow("The presentation is taking too long.");
+  });
+});
+
+describe("cancelling a presentation job", () => {
+  it("asks the backend to stop the job and answers it as it is then", async () => {
+    let stopped: unknown = null;
+    server.use(
+      http.post(CANCEL, ({ params }) => {
+        stopped = params.jobId;
+        return HttpResponse.json(job("failed", { error: "The presentation was cancelled." }));
+      }),
+    );
+
+    const answer = await cancelPresentationJob(WORKSPACE_ID, "job-1");
+
+    expect(stopped).toBe("job-1");
+    expect(answer.status).toBe("failed");
+  });
+
+  it("tells the job once the backend took it", async () => {
+    server.use(http.post(GENERATE, () => HttpResponse.json(job("queued"), { status: 202 })));
+    jobReads(job("done", { presentation: aPresentation() }));
+
+    const started: string[] = [];
+    await generatePresentation(WORKSPACE_ID, "doc-1", {
+      ...instant,
+      onStarted: (id) => started.push(id),
+    });
+
+    expect(started).toEqual(["job-1"]);
+  });
+
+  it("still learns the job when cancelled while the start request is on its way", async () => {
+    const controller = new AbortController();
+    server.use(
+      http.post(GENERATE, () => {
+        // Cancelled while the backend takes the job.
+        controller.abort();
+        return HttpResponse.json(job("queued"), { status: 202 });
+      }),
+    );
+
+    const started: string[] = [];
+    await expect(
+      generatePresentation(WORKSPACE_ID, "doc-1", {
+        ...instant,
+        signal: controller.signal,
+        onStarted: (id) => started.push(id),
+      }),
+    ).rejects.toThrow();
+
+    expect(started).toEqual(["job-1"]);
   });
 });
 
