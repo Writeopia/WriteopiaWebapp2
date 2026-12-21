@@ -9,6 +9,7 @@ import {
   LayoutGrid,
   LayoutPanelLeft,
   Plus,
+  Presentation,
   Rows3,
 } from "lucide-react";
 import { type MouseEvent, type ReactNode, useMemo, useReducer, useState } from "react";
@@ -203,6 +204,12 @@ export function MenuScreen({ view }: { view: MenuView }) {
                   label: t("newFolder"),
                   icon: <FolderPlus size={ICON_SIZE} aria-hidden />,
                   onSelect: () => openDialog({ type: "newFolder", parentId: folderId }),
+                },
+                {
+                  id: "newPresentation",
+                  label: t("paAddPresentation"),
+                  icon: <Presentation size={ICON_SIZE} aria-hidden />,
+                  onSelect: () => void navigate(appPaths.presentationAssistant(folderId)),
                 },
               ]}
             />

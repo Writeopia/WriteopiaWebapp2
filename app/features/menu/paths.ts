@@ -10,4 +10,7 @@ export const appPaths = {
   graph: "/app/graph",
   search: "/app/search",
   notifications: "/app/notifications",
+  /** "New → Presentation": the presentation goes in [folderId]. */
+  presentationAssistant: (folderId: string) =>
+    `/app/presentation-assistant?folderId=${encodeURIComponent(folderId)}`,
 } as const;
