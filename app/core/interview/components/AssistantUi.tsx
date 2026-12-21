@@ -12,24 +12,42 @@ import type { InterviewQuestion } from "../model";
 
 const TYPING_MS_PER_CHARACTER = 18;
 
-/** A card in the middle of the window on a large screen, the whole width on a phone. */
+/**
+ * A card in the middle of the window on a large screen, the whole screen on a phone (no card
+ * there). With [fill] the card takes the whole height, so a child with `flex-1` grows into it.
+ */
 export function AssistantFrame({
   label,
   children,
   top,
+  fill = false,
 }: {
   label: string;
   children: ReactNode;
   /** Above the card, such as a back link. */
   top?: ReactNode;
+  fill?: boolean;
 }) {
   return (
-    <main className="flex min-h-full flex-col items-center p-4 sm:p-6">
-      {top && <div className="w-full">{top}</div>}
-      <div className="flex w-full flex-1 items-start justify-center sm:items-center">
+    <main
+      className={cn(
+        "flex flex-col items-center bg-card-bg sm:bg-transparent sm:p-6",
+        fill ? "h-full" : "min-h-full",
+      )}
+    >
+      {top && <div className="w-full px-2 pt-2 sm:p-0">{top}</div>}
+      <div
+        className={cn(
+          "flex w-full flex-1 justify-center",
+          fill ? "min-h-0 items-stretch" : "items-start sm:items-center",
+        )}
+      >
         <section
           aria-label={label}
-          className="flex w-full max-w-[560px] flex-col gap-6 rounded-lg border border-card-border bg-card-bg p-6 sm:my-12 sm:p-8"
+          className={cn(
+            "flex w-full max-w-[560px] flex-col gap-6 bg-card-bg p-5 sm:rounded-lg sm:border sm:border-card-border sm:p-8",
+            fill ? "min-h-0 sm:my-6" : "sm:my-12",
+          )}
         >
           <AssistantHeader eyebrow={label} />
           {children}
@@ -97,9 +115,17 @@ export function TypedText({
 }
 
 /** Shown once the line above it is typed, fading in. */
-export function Revealed({ visible, children }: { visible: boolean; children: ReactNode }) {
+export function Revealed({
+  visible,
+  children,
+  className,
+}: {
+  visible: boolean;
+  children: ReactNode;
+  className?: string;
+}) {
   if (!visible) return null;
-  return <div className="wr-reveal flex flex-col gap-3">{children}</div>;
+  return <div className={cn("wr-reveal flex flex-col gap-3", className)}>{children}</div>;
 }
 
 /**

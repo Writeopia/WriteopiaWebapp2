@@ -42,6 +42,8 @@ export function PresentationAssistant({ workspaceId, folderId, onClose, follow }
   return (
     <AssistantFrame
       label={t("paEyebrow")}
+      // The brief takes the whole height, so a long one reads without scrolling the page.
+      fill={view.kind === "ready"}
       top={
         <button
           type="button"
@@ -175,9 +177,9 @@ function Brief({
         className="text-2xl font-bold"
         onDone={() => setTyped(true)}
       />
-      <Revealed visible={typed}>
+      <Revealed visible={typed} className="min-h-0 flex-1">
         <p className="text-text-light">{t("paBriefHint")}</p>
-        <form onSubmit={submit} className="flex flex-col gap-3" noValidate>
+        <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col gap-3" noValidate>
           <TextField
             label={t("paTitle")}
             value={title}
@@ -187,17 +189,17 @@ function Brief({
               setInvalid(false);
             }}
           />
-          <label className="flex flex-col gap-1.5">
+          <label className="flex min-h-0 flex-1 flex-col gap-1.5">
             <span className="text-sm font-medium text-text-light">{t("paBrief")}</span>
             <textarea
-              rows={6}
               maxLength={MAX_BRIEF_LENGTH}
               value={text}
               onChange={(event) => {
                 setText(event.target.value);
                 setInvalid(false);
               }}
-              className="field-sizing-content min-h-32 w-full resize-none rounded-lg border border-card-border bg-card-bg p-3 text-on-bg focus:border-accent focus:outline-none"
+              // Grows to every bit of height left, scrolling inside when the brief is longer.
+              className="min-h-32 w-full flex-1 resize-none rounded-lg border border-card-border bg-card-bg p-3 text-on-bg focus:border-accent focus:outline-none"
             />
           </label>
           {invalid && (
