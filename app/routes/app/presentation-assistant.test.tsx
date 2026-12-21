@@ -78,7 +78,8 @@ describe("PresentationAssistant", () => {
     await user.click(await screen.findByRole("button", { name: "The board" }));
 
     await screen.findByRole("heading", { name: "Here is the presentation I will make" });
-    const title = screen.getByLabelText("Title");
+    // The fields show once the heading is typed out, a render later.
+    const title = await screen.findByLabelText("Title");
     expect(title).toHaveValue("Q3 results");
     await user.clear(title);
     await user.type(title, "Q3 for the board");

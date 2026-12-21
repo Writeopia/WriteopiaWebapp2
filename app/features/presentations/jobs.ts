@@ -7,6 +7,7 @@ import { useMenuDialogs } from "~/features/menu/dialogs";
 import { menuKeys } from "~/features/menu/queries";
 
 import {
+  cancelPresentationJob,
   editPresentationSlides,
   type FollowOptions,
   generatePresentation,
@@ -63,7 +64,10 @@ type PresentationJobsState = {
   start: (options: StartOptions) => void;
   /** "Update" with slides added or removed: the AI changes the page, the person goes on. */
   startSlideChange: (options: SlideChangeOptions) => void;
-  /** Stops following the making; the backend goes on and the menu shows the result. */
+  /**
+   * Stops the making, on the backend too (once it took the job, as soon as it answers). A deck
+   * it was already publishing still ends published, and the menu shows it.
+   */
   cancel: (documentId: string) => void;
   /** Forgets a finished job, so the dialog offers to make another. */
   clear: (documentId: string) => void;
@@ -76,6 +80,17 @@ export function slideChangeKey(presentationId: string): string {
 }
 
 const controllers = new Map<string, AbortController>();
+
+/** The backend's job of each generation, once it took it, so a cancel stops it there. */
+const startedJobs = new Map<
+  string,
+  { controller: AbortController; workspaceId: string; jobId: string }
+>();
+
+function stopOnBackend(workspaceId: string, jobId: string) {
+  // Best effort: a job not stopped shows in the menu once made.
+  void cancelPresentationJob(workspaceId, jobId).catch(() => undefined);
+}
 
 const TOAST_MS = 10_000;
 
@@ -95,7 +110,9 @@ export const usePresentationJobs = create<PresentationJobsState>((set, get) => {
       return { jobs };
     });
 
-  type Run = (options: FollowOptions) => Promise<WebPresentation>;
+  type Run = (
+    options: FollowOptions & { onStarted: (jobId: string) => void },
+  ) => Promise<WebPresentation>;
 
   /** Runs [run] as the job [key], following its stages; answers what it ended with. */
   const runJob = (key: string, workspaceId: string, run: Run) => {
@@ -105,6 +122,11 @@ export const usePresentationJobs = create<PresentationJobsState>((set, get) => {
 
     return run({
       signal: controller.signal,
+      onStarted: (jobId) => {
+        // Cancelled while the start request was on its way: the job it took stops at once.
+        if (controller.signal.aborted) stopOnBackend(workspaceId, jobId);
+        else startedJobs.set(key, { controller, workspaceId, jobId });
+      },
       onStage: (status) => {
         if (!controller.signal.aborted) update(key, { kind: "running", stage: stageText(status) });
       },
@@ -128,6 +150,7 @@ export const usePresentationJobs = create<PresentationJobsState>((set, get) => {
       })
       .finally(() => {
         if (controllers.get(key) === controller) controllers.delete(key);
+        if (startedJobs.get(key)?.controller === controller) startedJobs.delete(key);
         // Even a job that failed here may have published (a timeout): the menu asks again.
         void queryClient.invalidateQueries({ queryKey: menuKeys.presentations(workspaceId) });
       });
@@ -212,9 +235,12 @@ export const usePresentationJobs = create<PresentationJobsState>((set, get) => {
     },
 
     cancel: (documentId) => {
+      const started = startedJobs.get(documentId);
+      startedJobs.delete(documentId);
       controllers.get(documentId)?.abort();
       controllers.delete(documentId);
       update(documentId, null);
+      if (started) stopOnBackend(started.workspaceId, started.jobId);
     },
 
     clear: (documentId) => {
