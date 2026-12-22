@@ -12,6 +12,7 @@ import {
 
 import { t } from "~/core/i18n";
 import { Button, cn, Dialog, Spinner } from "~/core/ui";
+import { presentationHref } from "~/features/menu/paths";
 import { useWorkspace } from "~/features/workspaces/WorkspaceContext";
 
 import {
@@ -201,7 +202,7 @@ function SlidesEditor({ presentation, title, slides, onClose }: SlidesEditorProp
             <p role="status" className="flex items-center gap-2 text-sm">
               <span className="flex-1">{t("presentationEditUpdated")}</span>
               <a
-                href={shownResult.url}
+                href={presentationHref(workspace.id, shownResult)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center gap-1 text-link underline"

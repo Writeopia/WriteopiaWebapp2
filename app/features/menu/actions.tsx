@@ -3,9 +3,11 @@ import {
   ExternalLink,
   FolderInput,
   FolderPlus,
+  Globe,
   Heart,
   HeartOff,
   Link as LinkIcon,
+  Lock,
   PencilLine,
   Plus,
   Smile,
@@ -21,7 +23,7 @@ import { useWorkspace } from "~/features/workspaces/WorkspaceContext";
 
 import { useMenuDialogs } from "./dialogs";
 import { entryIsFavorite, type MenuEntry } from "./model";
-import { appPaths } from "./paths";
+import { appPaths, presentationHref } from "./paths";
 import { newDocument, useMenuMutations } from "./queries";
 
 type MenuActions = ReturnType<typeof useMenuMutations>;
@@ -63,6 +65,7 @@ export function useEntryActions(): (entry: MenuEntry, withCreate?: boolean) => M
   const navigate = useNavigate();
   const openDialog = useMenuDialogs((state) => state.open);
   const createDocument = useCreateDocument();
+  const { workspace } = useWorkspace();
   const { setFavorite, duplicate } = useMenuActions();
 
   return (entry, withCreate = false) => {
@@ -87,12 +90,33 @@ export function useEntryActions(): (entry: MenuEntry, withCreate?: boolean) => M
 
     if (entry.kind === "presentation") {
       const { url } = entry.presentation;
+      const isPublic = url !== "";
+      const publishItem: MenuItem = {
+        id: "publish",
+        label: isPublic ? t("unpublish") : t("publishToWeb"),
+        icon: isPublic ? (
+          <Lock size={ICON_SIZE} aria-hidden />
+        ) : (
+          <Globe size={ICON_SIZE} aria-hidden />
+        ),
+        onSelect: () =>
+          openDialog({
+            type: "publishPresentation",
+            presentation: entry.presentation,
+            published: !isPublic,
+          }),
+      };
       return [
         {
           id: "open",
           label: t("open"),
           icon: <ExternalLink size={ICON_SIZE} aria-hidden />,
-          onSelect: () => void window.open(url, "_blank", "noopener,noreferrer"),
+          onSelect: () =>
+            void void window.open(
+              presentationHref(workspace.id, entry.presentation),
+              "_blank",
+              "noopener,noreferrer",
+            ),
         },
         {
           id: "edit",
@@ -101,17 +125,22 @@ export function useEntryActions(): (entry: MenuEntry, withCreate?: boolean) => M
           onSelect: () =>
             openDialog({ type: "editPresentation", presentation: entry.presentation }),
         },
-        {
-          id: "copyLink",
-          label: t("presentationCopyLink"),
-          icon: <LinkIcon size={ICON_SIZE} aria-hidden />,
-          onSelect: () => copyLink(url),
-        },
+        ...(isPublic
+          ? [
+              {
+                id: "copyLink",
+                label: t("presentationCopyLink"),
+                icon: <LinkIcon size={ICON_SIZE} aria-hidden />,
+                onSelect: () => copyLink(url),
+              },
+            ]
+          : []),
+        publishItem,
         favoriteItem,
         moveItem,
         {
           id: "delete",
-          label: t("unpublish"),
+          label: t("delete"),
           icon: <Trash2 size={ICON_SIZE} aria-hidden />,
           danger: true,
           onSelect: () => openDialog({ type: "delete", entries: [entry] }),

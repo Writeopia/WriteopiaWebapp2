@@ -12,6 +12,7 @@ import {
   TypedText,
 } from "~/core/interview";
 import { Button, TextField } from "~/core/ui";
+import { presentationHref } from "~/features/menu/paths";
 
 import { isValidBrief, MAX_BRIEF_LENGTH, MAX_TITLE_LENGTH, type PresentationBrief } from "../api";
 import {
@@ -55,16 +56,18 @@ export function PresentationAssistant({ workspaceId, folderId, onClose, follow }
         </button>
       }
     >
-      <Body view={view} assistant={assistant} onClose={onClose} />
+      <Body workspaceId={workspaceId} view={view} assistant={assistant} onClose={onClose} />
     </AssistantFrame>
   );
 }
 
 function Body({
+  workspaceId,
   view,
   assistant,
   onClose,
 }: {
+  workspaceId: string;
   view: PresentationAssistantView;
   assistant: ReturnType<typeof usePresentationAssistant>;
   onClose: () => void;
@@ -129,7 +132,7 @@ function Body({
           <TypedText text={t("paDoneTitle")} className="text-2xl font-bold" />
           <p className="font-medium">{view.presentation.title}</p>
           <a
-            href={view.presentation.url}
+            href={presentationHref(workspaceId, view.presentation)}
             target="_blank"
             rel="noopener noreferrer"
             className="flex min-h-10 items-center justify-center gap-2 rounded-md bg-accent px-4 text-sm font-semibold text-on-accent hover:brightness-110"

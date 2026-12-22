@@ -6,6 +6,7 @@ import { useLocation, useNavigate } from "react-router";
 import { t } from "~/core/i18n";
 import { type Document, type Folder, type Icon, ROOT_FOLDER_ID } from "~/core/models";
 import { Button, Dialog, Spinner, TextField } from "~/core/ui";
+import type { WebPresentation } from "~/features/presentations/api";
 import { PresentationEditDialog } from "~/features/presentations/components/PresentationEditDialog";
 import { useWorkspace } from "~/features/workspaces/WorkspaceContext";
 
@@ -38,6 +39,14 @@ export function MenuDialogs() {
         <PresentationEditDialog
           key={dialog.presentation.id}
           presentation={dialog.presentation}
+          onClose={close}
+        />
+      );
+    case "publishPresentation":
+      return (
+        <PublishPresentationDialog
+          presentation={dialog.presentation}
+          published={dialog.published}
           onClose={close}
         />
       );
@@ -128,9 +137,9 @@ function DeleteDialog({ entries, onClose }: { entries: MenuEntry[]; onClose: () 
   const navigate = useNavigate();
   const location = useLocation();
   const hasFolders = entries.some((entry) => entry.kind === "folder");
-  const presentations = entries.filter((entry) => entry.kind === "presentation").length;
-  // Presentations alone are unpublished, not deleted: the words say so.
-  const onlyPresentations = presentations === entries.length;
+  const publicPresentations = entries.filter(
+    (entry) => entry.kind === "presentation" && entry.presentation.url !== "",
+  ).length;
 
   const confirm = () => {
     remove.mutate(entries);
@@ -149,12 +158,8 @@ function DeleteDialog({ entries, onClose }: { entries: MenuEntry[]; onClose: () 
       onClose={onClose}
       title={
         entries.length === 1
-          ? t(onlyPresentations ? "unpublishItemTitle" : "deleteItemTitle", {
-              title: displayTitle(entries[0]!),
-            })
-          : t(onlyPresentations ? "unpublishItemsTitle" : "deleteItemsTitle", {
-              count: entries.length,
-            })
+          ? t("deleteItemTitle", { title: displayTitle(entries[0]!) })
+          : t("deleteItemsTitle", { count: entries.length })
       }
       actions={
         <>
@@ -162,7 +167,7 @@ function DeleteDialog({ entries, onClose }: { entries: MenuEntry[]; onClose: () 
             {t("cancel")}
           </Button>
           <Button variant="danger" onClick={confirm}>
-            {onlyPresentations ? t("unpublish") : t("delete")}
+            {t("delete")}
           </Button>
         </>
       }
@@ -179,12 +184,55 @@ function DeleteDialog({ entries, onClose }: { entries: MenuEntry[]; onClose: () 
           </>
         )}
         {hasFolders && <p className="text-sm text-error">{t("deleteFoldersWarning")}</p>}
-        {presentations > 0 && (
+        {publicPresentations > 0 && (
           <p className="text-sm text-text-light">
-            {presentations === 1 ? t("unpublishWarning") : t("unpublishPresentationsWarning")}
+            {publicPresentations === 1
+              ? t("presentationDeleteWarning")
+              : t("presentationsDeleteWarning")}
           </p>
         )}
       </div>
+    </Dialog>
+  );
+}
+
+/** Asks before a presentation becomes public, or private again. */
+function PublishPresentationDialog({
+  presentation,
+  published,
+  onClose,
+}: {
+  presentation: WebPresentation;
+  published: boolean;
+  onClose: () => void;
+}) {
+  const { publishPresentation } = useMenuActions();
+  const title = presentation.title.trim() || t("presentationUntitled");
+
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={t(published ? "presentationPublishTitle" : "presentationUnpublishTitle", { title })}
+      actions={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            {t("cancel")}
+          </Button>
+          <Button
+            onClick={() => {
+              publishPresentation.mutate({ presentation, published });
+              onClose();
+            }}
+          >
+            {published ? t("publish") : t("unpublish")}
+          </Button>
+        </>
+      }
+    >
+      <p className="text-sm text-text-light">
+        {published ? t("presentationPublishWarning") : t("presentationUnpublishWarning")}
+      </p>
     </Dialog>
   );
 }

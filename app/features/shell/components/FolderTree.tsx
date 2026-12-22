@@ -10,7 +10,7 @@ import { useEntryActions, useMenuActions } from "~/features/menu/actions";
 import { useDragStore, useFolderDrop } from "~/features/menu/dnd";
 import { ItemIcon } from "~/features/menu/icons";
 import { documentEntry, entriesOf, folderEntry, presentationEntry } from "~/features/menu/model";
-import { appPaths } from "~/features/menu/paths";
+import { appPaths, presentationHref } from "~/features/menu/paths";
 import { displayTitle, folderContentsQuery, presentationsQuery } from "~/features/menu/queries";
 import { sortEntries } from "~/features/menu/sorting";
 import type { WebPresentation } from "~/features/presentations/api";
@@ -165,6 +165,7 @@ function PresentationRow({
   presentation: WebPresentation;
   depth: number;
 }) {
+  const { workspace } = useWorkspace();
   const entry = presentationEntry(presentation);
 
   return (
@@ -180,7 +181,7 @@ function PresentationRow({
       style={{ paddingLeft: 28 + depth * INDENT }}
     >
       <a
-        href={presentation.url}
+        href={presentationHref(workspace.id, presentation)}
         target="_blank"
         rel="noopener noreferrer"
         draggable={false}

@@ -393,6 +393,22 @@ export function useMenuMutations() {
     failure: "saveFailed",
   });
 
+  /** Makes a presentation public at its link, or private again. Answers it as it is after. */
+  const publishPresentation = useOptimisticMutation({
+    request: async (
+      workspaceId,
+      { presentation, published }: { presentation: WebPresentation; published: boolean },
+    ) => presentationsApi.updatePresentation(workspaceId, presentation.id, { published }),
+    // Only the backend knows the public link: a published one shows it once it answers.
+    applyPresentations: (presentations, { presentation, published }) =>
+      published
+        ? presentations
+        : presentations.map((each) =>
+            each.id === presentation.id ? { ...each, published: false, url: "" } : each,
+          ),
+    failure: "publishFailed",
+  });
+
   const duplicate = useOptimisticMutation({
     request: (workspaceId, documentIds: string[]) =>
       menuApi.cloneDocuments(workspaceId, documentIds),
@@ -404,7 +420,6 @@ export function useMenuMutations() {
     request: async (workspaceId, entries: MenuEntry[]) => {
       const documentIds = entries.filter((entry) => entry.kind === "document").map((e) => e.id);
       const folderIds = entries.filter((entry) => entry.kind === "folder").map((e) => e.id);
-      // A presentation is not deleted but unpublished: its link stops working.
       const presentationIds = entries
         .filter((entry) => entry.kind === "presentation")
         .map((e) => e.id);
@@ -412,7 +427,7 @@ export function useMenuMutations() {
       await settleAll([
         ...folderIds.map((folderId) => menuApi.deleteFolder(workspaceId, folderId)),
         documentIds.length > 0 ? menuApi.deleteDocuments(workspaceId, documentIds) : null,
-        ...presentationIds.map((id) => presentationsApi.unpublishPresentation(workspaceId, id)),
+        ...presentationIds.map((id) => presentationsApi.deletePresentation(workspaceId, id)),
       ]);
     },
     apply: (_scope, contents, entries) => removeEntries(contents, entries),
@@ -509,6 +524,7 @@ export function useMenuMutations() {
     updateFolder,
     changeDocumentIcon,
     setFavorite,
+    publishPresentation,
     duplicate,
     remove,
     move,

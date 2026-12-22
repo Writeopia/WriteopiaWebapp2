@@ -5,7 +5,8 @@ import { ROOT_FOLDER_ID } from "~/core/models";
 
 /**
  * The presentations of a workspace, written as web pages by the cloud AI (or by Claude Code in
- * the desktop apps) and published at a public link: WebPresentationsApi.kt of the Compose app.
+ * the desktop apps), private to its members unless published: WebPresentationsApi.kt of the
+ * Compose app.
  * Premium, like the rest of the documents API.
  */
 
@@ -15,7 +16,10 @@ export const webPresentationSchema = z.object({
   /** The folder whose documents menu shows it, "root" for the top level. */
   folderId: z.string().default(ROOT_FOLDER_ID),
   title: z.string(),
+  /** The public link; empty while it is private ([getPresentationLink] opens it then). */
   url: z.string(),
+  /** Whether anyone with the link can open it. */
+  published: z.boolean().default(false),
   sizeBytes: z.number().default(0),
   createdAt: z.number(),
   updatedAt: z.number(),
@@ -28,6 +32,8 @@ export type WebPresentation = z.infer<typeof webPresentationSchema>;
 const presentationsResponseSchema = z.object({
   presentations: z.array(webPresentationSchema).default([]),
 });
+
+const linkResponseSchema = z.object({ url: z.string() });
 
 const presentationResponseSchema = z.object({
   presentation: webPresentationSchema.nullish(),
@@ -100,17 +106,47 @@ export async function getPresentations(
   return response.presentations;
 }
 
-/** Moves the presentation to [folderId] and/or sets the user's [favorite], without its page. */
+/**
+ * Where a member of the workspace opens the presentation now: its public link, or a temporary one
+ * while it is private, which stops working within the hour (so it is never kept).
+ */
+export async function getPresentationLink(
+  workspaceId: string,
+  presentationId: string,
+  signal?: AbortSignal,
+): Promise<string> {
+  try {
+    const response = await api.get(
+      `${presentationPath(workspaceId, presentationId)}/link`,
+      linkResponseSchema,
+      { signal },
+    );
+    return response.url;
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    throw requestError(error, FAILED_OPEN);
+  }
+}
+
+/**
+ * Moves the presentation to [folderId], sets the user's [favorite] and/or makes it public or
+ * private ([published]), without its page. Answers it as it is now.
+ */
 export async function updatePresentation(
   workspaceId: string,
   presentationId: string,
-  changes: { folderId?: string; favorite?: boolean },
-): Promise<void> {
-  await api.put(presentationPath(workspaceId, presentationId), changes, presentationResponseSchema);
+  changes: { folderId?: string; favorite?: boolean; published?: boolean },
+): Promise<WebPresentation | null> {
+  const response = await api.put(
+    presentationPath(workspaceId, presentationId),
+    changes,
+    presentationResponseSchema,
+  );
+  return response.presentation ?? null;
 }
 
-/** Takes the page down: its link stops working. Already gone is as good as unpublished. */
-export async function unpublishPresentation(
+/** Deletes the presentation: a public link stops working. Already gone is as good as deleted. */
+export async function deletePresentation(
   workspaceId: string,
   presentationId: string,
 ): Promise<void> {
@@ -122,7 +158,8 @@ export async function unpublishPresentation(
   }
 }
 
-export const NOT_FOUND = "The presentation was not found. It may have been unpublished.";
+export const NOT_FOUND = "The presentation was not found. It may have been deleted.";
+const FAILED_OPEN = "The presentation could not be opened. Please try again.";
 const FAILED_LOAD = "The texts of the presentation could not be read. Please try again.";
 const FAILED_UPDATE = "The presentation could not be updated. Please try again.";
 
@@ -211,7 +248,7 @@ export function stageText(status: string): string {
     case JobStatus.FIXING:
       return "Fixing what didn't look right…";
     case JobStatus.PUBLISHING:
-      return "Publishing…";
+      return "Saving…";
     default:
       return "Working…";
   }
@@ -252,10 +289,10 @@ const POLL_LIMIT_MS = 6 * 60 * 1000;
 const MAX_POLL_FAILURES = 3;
 
 /**
- * The cloud AI makes a presentation of the document as a web page and the backend publishes it,
+ * The cloud AI makes a presentation of the document as a web page and the backend keeps it, private,
  * in the folder of the document unless [folderId] says otherwise. The document must be saved on
  * the backend. The making runs in the background there: this starts it and follows it, telling
- * each stage to [onStage], until the page is published. Aborting [signal] only stops following:
+ * each stage to [onStage], until the page is there. Aborting [signal] only stops following:
  * to stop the job itself, pass its id from [onStarted] to [cancelPresentationJob].
  */
 export async function generatePresentation(
@@ -281,8 +318,8 @@ export async function generatePresentation(
 }
 
 /**
- * Asks the backend to stop the job: it ends failed and publishes nothing, unless it was
- * publishing already (then its page stands and shows in the documents menu). Answers the job as
+ * Asks the backend to stop the job: it ends failed and leaves nothing, unless it was
+ * saving the page already (then its page stands and shows in the documents menu). Answers the job as
  * it is after the request.
  */
 export async function cancelPresentationJob(
@@ -298,7 +335,7 @@ export async function cancelPresentationJob(
 
 /**
  * The cloud AI makes a presentation from [brief], what the presentation assistant concluded,
- * with no document behind it, and the backend publishes it in [folderId] (the top level when
+ * with no document behind it, and the backend keeps it, private, in [folderId] (the top level when
  * absent). Followed like [generatePresentation]; it counts in the same daily limit.
  */
 export async function generatePresentationFromBrief(
@@ -438,7 +475,7 @@ function requestError(error: unknown, fallback: string): unknown {
 
 function premiumError(): PresentationError {
   return new PresentationError(
-    "Publishing presentations needs a premium account in an online workspace.",
+    "Presentations need a premium account in an online workspace.",
     true,
   );
 }
