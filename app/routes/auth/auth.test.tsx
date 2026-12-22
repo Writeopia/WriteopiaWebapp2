@@ -108,6 +108,32 @@ describe("Login", () => {
     expect(await screen.findByText(`at ${paths.accountDeletionStarted}`)).toBeInTheDocument();
   });
 
+  it("links the Terms of Service to its dialog and the Privacy Policy to writeopia.io", async () => {
+    server.use(
+      http.get(apiUrl("/auth/legal/terms"), () =>
+        HttpResponse.json({
+          type: "terms",
+          version: "2026-01",
+          effectiveDate: "2026-01-01",
+          title: "Terms of Service",
+          sections: [{ heading: "1. Using Writeopia", body: "Be kind." }],
+        }),
+      ),
+    );
+    renderRoute(Login, { path: paths.login });
+
+    expect(screen.getByText(/By continuing, you acknowledge/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute(
+      "href",
+      "https://writeopia.io/privacy",
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Terms of Service" }));
+
+    expect(await screen.findByRole("dialog", { name: "Terms of Service" })).toBeInTheDocument();
+    expect(await screen.findByText("Be kind.")).toBeInTheDocument();
+  });
+
   it("says so when the server fails", async () => {
     record("post", "/auth/login/web", text("Login failed", 500));
     renderRoute(Login, { path: paths.login, destinations });

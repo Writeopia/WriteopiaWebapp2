@@ -27,6 +27,8 @@ import {
   GoogleSignInButton,
   googleWebClientId,
 } from "~/features/auth/components/GoogleSignInButton";
+import { LegalDocumentDialog } from "~/features/auth/components/LegalDocumentDialog";
+import { LoginLegalNotice } from "~/features/auth/components/LoginLegalNotice";
 import { paths, setSessionUser } from "~/features/auth/session";
 
 export default function Login() {
@@ -37,6 +39,7 @@ export default function Login() {
   const [externalSignUp, setExternalSignUp] = useState<ExternalSignUp | null>(null);
   const [googleFailed, setGoogleFailed] = useState(false);
   const [appleFailed, setAppleFailed] = useState(false);
+  const [termsOpen, setTermsOpen] = useState(false);
 
   /** The answer of a password, Google or Apple sign-in. */
   const onResult = (result: LoginResult | GoogleLoginResult | AppleLoginResult) => {
@@ -170,6 +173,9 @@ export default function Login() {
           />
         </div>
       )}
+
+      <LoginLegalNotice onOpenTerms={() => setTermsOpen(true)} />
+      <LegalDocumentDialog type={termsOpen ? "terms" : null} onClose={() => setTermsOpen(false)} />
 
       <ExternalSignUpDialog
         external={externalSignUp}
