@@ -765,7 +765,7 @@ describe("presentations", () => {
     await waitFor(() => expect(answer).not.toBeNull());
     answer!();
 
-    expect(await screen.findByText("“Trip deck” is published")).toBeInTheDocument();
+    expect(await screen.findByText("“Trip deck” is ready")).toBeInTheDocument();
   });
 });
 

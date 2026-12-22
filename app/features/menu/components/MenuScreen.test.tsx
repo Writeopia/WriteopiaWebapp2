@@ -738,7 +738,7 @@ describe("MenuScreen, presentations", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("unpublishes several presentations, saying so in the title", async () => {
+  it("deletes several presentations, saying their links stop working", async () => {
     const backend = menuBackend({ presentations: [deck, { ...elsewhere, folderId: "root" }] });
     renderFolder();
     await screen.findByRole("heading", { name: "Trip deck" });
@@ -747,8 +747,11 @@ describe("MenuScreen, presentations", () => {
     await userEvent.click(screen.getByRole("checkbox", { name: "Select Work deck" }));
     await userEvent.click(screen.getByRole("button", { name: "Delete" }));
 
-    const dialog = screen.getByRole("dialog", { name: "Unpublish 2 presentations?" });
-    await userEvent.click(within(dialog).getByRole("button", { name: "Unpublish" }));
+    const dialog = screen.getByRole("dialog", { name: "Delete 2 items?" });
+    expect(
+      within(dialog).getByText("The links of the presentations stop working for everyone."),
+    ).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(backend.state.presentations).toEqual([]));
   });
 
@@ -800,19 +803,51 @@ describe("MenuScreen, presentations", () => {
     expect(backend.state.folders[0]?.itemCount ?? 0).toBe(0);
   });
 
-  it("unpublishes a presentation after confirming", async () => {
+  it("deletes a presentation after confirming", async () => {
     const backend = menuBackend({ documents: [groceries], presentations: [deck] });
+    renderFolder();
+
+    await chooseAction("Trip deck", "Delete");
+    const dialog = screen.getByRole("dialog", { name: "Delete “Trip deck”?" });
+    expect(
+      within(dialog).getByText("The link of the presentation stops working for everyone."),
+    ).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+    await waitFor(() => expect(cardTitles()).toEqual(["Groceries"]));
+    expect(backend.state.presentations).toEqual([]);
+  });
+
+  it("opens a private presentation through the app, and publishes it after confirming", async () => {
+    const backend = menuBackend({ presentations: [{ ...deck, url: "", published: false }] });
+    renderFolder();
+    await screen.findByRole("heading", { name: "Trip deck" });
+    expect(card("Trip deck").querySelector("a")).toHaveAttribute(
+      "href",
+      `/app/presentation/deck?workspaceId=${WORKSPACE_ID}`,
+    );
+
+    await chooseAction("Trip deck", "Publish to web");
+    const dialog = screen.getByRole("dialog", { name: "Publish “Trip deck”?" });
+    expect(backend.state.presentations[0]?.published).toBe(false);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Publish" }));
+
+    await waitFor(() =>
+      expect(card("Trip deck").querySelector("a")).toHaveAttribute("href", deck.url),
+    );
+  });
+
+  it("makes a public presentation private again, keeping it", async () => {
+    const backend = menuBackend({ presentations: [deck] });
     renderFolder();
 
     await chooseAction("Trip deck", "Unpublish");
     const dialog = screen.getByRole("dialog", { name: "Unpublish “Trip deck”?" });
-    expect(
-      within(dialog).getByText("The link of the presentation stops working for everyone."),
-    ).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("button", { name: "Unpublish" }));
 
-    await waitFor(() => expect(cardTitles()).toEqual(["Groceries"]));
-    expect(backend.state.presentations).toEqual([]);
+    await waitFor(() => expect(backend.state.presentations[0]?.published).toBe(false));
+    expect(cardTitles()).toEqual(["Trip deck"]);
+    expect(backend.changes()).toEqual(["PUT /web-presentation/deck"]);
   });
 
   it("copies the link of a presentation", async () => {

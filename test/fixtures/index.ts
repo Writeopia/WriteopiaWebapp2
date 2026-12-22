@@ -100,6 +100,7 @@ export function aPresentation(overrides: Partial<WebPresentation> = {}): WebPres
     folderId: "root",
     title: "A deck",
     url: `https://slides.example.com/${id}/index.html`,
+    published: true,
     sizeBytes: 1000,
     createdAt: 1,
     updatedAt: 1,

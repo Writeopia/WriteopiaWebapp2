@@ -6,6 +6,7 @@ import { relativeTime, t } from "~/core/i18n";
 import { type Document, isStoryType } from "~/core/models";
 import { cn, Menu, type MenuItem } from "~/core/ui";
 import { isDarkColor } from "~/features/document-options/header";
+import { useWorkspace } from "~/features/workspaces/WorkspaceContext";
 
 import { useDragStore, useFolderDrop } from "../dnd";
 import { ItemIcon } from "../icons";
@@ -16,7 +17,7 @@ import {
   entryUpdatedAt,
   type MenuEntry,
 } from "../model";
-import { appPaths } from "../paths";
+import { appPaths, presentationHref } from "../paths";
 import { displayTitle, type MoveTarget } from "../queries";
 import {
   linkScreens,
@@ -66,7 +67,8 @@ export function EntryCard({
   const isList = arrangement === "list";
   const { isOver, dropProps } = useFolderDrop({ id: entry.id, title }, onDropEntries);
   // While it opens its screen (or that screen closes into it), the card is the shared element.
-  const shared = useIsSharedCard(entryHref(entry));
+  const { workspace } = useWorkspace();
+  const shared = useIsSharedCard(entryHref(workspace.id, entry));
 
   const onClick = (event: MouseEvent) => {
     if (!selecting && !event.metaKey && !event.ctrlKey && !event.shiftKey) return;
@@ -174,8 +176,8 @@ type EntryLinkProps = {
 };
 
 /** The screen a folder or a document opens; a presentation opens outside the app. */
-function entryHref(entry: MenuEntry): string {
-  if (entry.kind === "presentation") return entry.presentation.url;
+function entryHref(workspaceId: string, entry: MenuEntry): string {
+  if (entry.kind === "presentation") return presentationHref(workspaceId, entry.presentation);
   return entry.kind === "folder" ? appPaths.folder(entry.id) : appPaths.document(entry.id);
 }
 
@@ -185,7 +187,8 @@ function entryHref(entry: MenuEntry): string {
  */
 function EntryLink({ entry, onClick, className, style, children }: EntryLinkProps) {
   const pathname = useLocation().pathname;
-  const href = entryHref(entry);
+  const { workspace } = useWorkspace();
+  const href = entryHref(workspace.id, entry);
 
   if (entry.kind === "presentation") {
     return (

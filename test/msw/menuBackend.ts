@@ -212,12 +212,22 @@ export function menuBackend(
     ),
 
     http.put(docs("/web-presentation/:presentationId"), async ({ request, params }) => {
-      const body = (await record(request)) as { folderId?: string; favorite?: boolean };
+      const body = (await record(request)) as {
+        folderId?: string;
+        favorite?: boolean;
+        published?: boolean;
+      };
       const presentation = state.presentations.find((each) => each.id === params.presentationId);
       if (!presentation) return HttpResponse.json({ error: "Not found" }, { status: 404 });
 
       if (body.folderId !== undefined) presentation.folderId = body.folderId;
       if (body.favorite !== undefined) presentation.favorite = body.favorite;
+      if (body.published !== undefined) {
+        presentation.published = body.published;
+        presentation.url = body.published
+          ? `https://slides.example.com/${presentation.id}/index.html`
+          : "";
+      }
       return HttpResponse.json({ presentation });
     }),
 

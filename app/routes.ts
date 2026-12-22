@@ -22,6 +22,9 @@ export default [
   route("back-to-app", "routes/back-to-app.tsx"),
   route("site/:documentId", "routes/site.tsx"),
 
+  // Outside the shell of the app: it only leads to the page of the presentation.
+  route("app/presentation/:presentationId", "routes/app/presentation.tsx"),
+
   route("app", "routes/app/layout.tsx", [
     index("routes/app/index.tsx"),
     route("folder/:folderId", "routes/app/folder.tsx"),

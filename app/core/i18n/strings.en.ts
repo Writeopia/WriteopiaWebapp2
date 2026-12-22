@@ -659,12 +659,12 @@ export const en = {
   presentation: "Presentation",
   presentationTitle: "Presentation",
   presentationExplanation:
-    "The AI writes a slide deck of this document and publishes it as a web page. It shows in the documents menu, in the folder of this document, and anyone with the link can open it.",
+    "The AI writes a slide deck of this document as a web page. It shows in the documents menu, in the folder of this document. Only the members of the workspace can open it, until you publish it.",
   presentationCreate: "Create presentation",
   presentationOpen: "Open presentation",
   presentationCopyLink: "Copy link",
   presentationDone: "Done",
-  presentationPublished: "“{title}” is published",
+  presentationReady: "“{title}” is ready",
   presentationFailed: "Something went wrong. Please try again.",
   presentationSaveFailed:
     "The document could not be saved, so the AI can't read it as it is. Please try again once it is saved.",
@@ -701,11 +701,17 @@ export const en = {
   presentationSlidesChanging: "Changing the slides of “{title}”…",
   presentationSlidesChanged: "The slides of “{title}” were changed",
   presentationSlidesFailed: "The slides of “{title}” could not be changed: {reason}",
-  unpublishItemTitle: "Unpublish “{title}”?",
   presentationsLoadError: "The presentations could not be loaded.",
-  unpublishItemsTitle: "Unpublish {count} presentations?",
-  unpublishWarning: "The link of the presentation stops working for everyone.",
-  unpublishPresentationsWarning: "The links of the presentations stop working for everyone.",
+  presentationPrivateHint: "Only the members of the workspace can open it",
+  presentationOpening: "Opening the presentation…",
+  presentationOpenFailed: "The presentation could not be opened. Please try again.",
+  presentationPublishTitle: "Publish “{title}”?",
+  presentationPublishWarning: "Anyone with the link will be able to open it.",
+  presentationUnpublishTitle: "Unpublish “{title}”?",
+  presentationUnpublishWarning:
+    "Its link will stop working. Only the members of the workspace will be able to open it.",
+  presentationDeleteWarning: "The link of the presentation stops working for everyone.",
+  presentationsDeleteWarning: "The links of the presentations stop working for everyone.",
 } as const;
 
 export type StringKey = keyof typeof en;

@@ -4,6 +4,7 @@ import { t } from "~/core/i18n";
 import { queryClient } from "~/core/query/queryClient";
 import { showToast } from "~/core/ui";
 import { useMenuDialogs } from "~/features/menu/dialogs";
+import { presentationHref } from "~/features/menu/paths";
 import { menuKeys } from "~/features/menu/queries";
 
 import {
@@ -66,7 +67,7 @@ type PresentationJobsState = {
   startSlideChange: (options: SlideChangeOptions) => void;
   /**
    * Stops the making, on the backend too (once it took the job, as soon as it answers). A deck
-   * it was already publishing still ends published, and the menu shows it.
+   * it was already saving still ends made, and the menu shows it.
    */
   cancel: (documentId: string) => void;
   /** Forgets a finished job, so the dialog offers to make another. */
@@ -94,10 +95,15 @@ function stopOnBackend(workspaceId: string, jobId: string) {
 
 const TOAST_MS = 10_000;
 
-function openPage(presentation: WebPresentation) {
+function openPage(workspaceId: string, presentation: WebPresentation) {
   return {
     label: t("open"),
-    onClick: () => void window.open(presentation.url, "_blank", "noopener,noreferrer"),
+    onClick: () =>
+      void window.open(
+        presentationHref(workspaceId, presentation),
+        "_blank",
+        "noopener,noreferrer",
+      ),
   };
 }
 
@@ -151,7 +157,7 @@ export const usePresentationJobs = create<PresentationJobsState>((set, get) => {
       .finally(() => {
         if (controllers.get(key) === controller) controllers.delete(key);
         if (startedJobs.get(key)?.controller === controller) startedJobs.delete(key);
-        // Even a job that failed here may have published (a timeout): the menu asks again.
+        // Even a job that failed here may have made it (a timeout): the menu asks again.
         void queryClient.invalidateQueries({ queryKey: menuKeys.presentations(workspaceId) });
       });
   };
@@ -182,10 +188,10 @@ export const usePresentationJobs = create<PresentationJobsState>((set, get) => {
       }).then((result) => {
         if (!result || get().watched.has(documentId)) return;
         if (result.kind === "done") {
-          showToast(t("presentationPublished", { title: result.presentation.title }), {
+          showToast(t("presentationReady", { title: result.presentation.title }), {
             kind: "success",
             duration: TOAST_MS,
-            action: openPage(result.presentation),
+            action: openPage(workspaceId, result.presentation),
           });
         } else if (result.kind === "failed") {
           showToast(result.message, { kind: "error" });
@@ -214,7 +220,7 @@ export const usePresentationJobs = create<PresentationJobsState>((set, get) => {
           showToast(t("presentationSlidesChanged", { title: name }), {
             kind: "success",
             duration: TOAST_MS,
-            action: openPage(result.presentation),
+            action: openPage(workspaceId, result.presentation),
           });
         } else if (result?.kind === "failed") {
           // What was sent waits for the next edit screen of this presentation.
