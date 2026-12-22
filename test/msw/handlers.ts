@@ -16,6 +16,11 @@ export const handlers = [
   http.get(apiUrl("/auth/user/current"), () => new HttpResponse("Unauthorized", { status: 401 })),
   http.get(apiUrl("/auth/subscription"), () => new HttpResponse("Unauthorized", { status: 401 })),
   http.get(apiUrl("/billing/prices"), () => HttpResponse.json(billingPrices())),
+  // Nobody pays: free, or premium given by hand.
+  http.get(apiUrl("/billing/subscription"), () =>
+    HttpResponse.json({ source: null, renews: false, periodEnd: null, periodEndText: null }),
+  ),
+  http.get(apiUrl("/billing/payments"), () => HttpResponse.json({ payments: [] })),
   http.post(
     apiUrl("/auth/refresh/web"),
     () => new HttpResponse("No refresh token", { status: 401 }),
