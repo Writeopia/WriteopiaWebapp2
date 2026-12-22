@@ -397,14 +397,14 @@ export function useMenuMutations() {
   const publishPresentation = useOptimisticMutation({
     request: async (
       workspaceId,
-      { presentation, published }: { presentation: WebPresentation; published: boolean },
-    ) => presentationsApi.updatePresentation(workspaceId, presentation.id, { published }),
+      { presentationId, published }: { presentationId: string; published: boolean },
+    ) => presentationsApi.updatePresentation(workspaceId, presentationId, { published }),
     // Only the backend knows the public link: a published one shows it once it answers.
-    applyPresentations: (presentations, { presentation, published }) =>
+    applyPresentations: (presentations, { presentationId, published }) =>
       published
         ? presentations
         : presentations.map((each) =>
-            each.id === presentation.id ? { ...each, published: false, url: "" } : each,
+            each.id === presentationId ? { ...each, published: false, url: "" } : each,
           ),
     failure: "publishFailed",
   });

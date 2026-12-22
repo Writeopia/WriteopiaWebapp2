@@ -1,10 +1,9 @@
-import { useMutation } from "@tanstack/react-query";
-import { Copy, Globe, Presentation, WandSparkles } from "lucide-react";
+import { Presentation, Share2, WandSparkles } from "lucide-react";
 import { useEffect } from "react";
 
 import { t } from "~/core/i18n";
 import { Button, Dialog, Spinner } from "~/core/ui";
-import { copyLink, useMenuActions } from "~/features/menu/actions";
+import { useMenuDialogs } from "~/features/menu/dialogs";
 import { presentationHref } from "~/features/menu/paths";
 
 import type { WebPresentation } from "../api";
@@ -22,7 +21,7 @@ type PresentationDialogProps = {
 /**
  * The Presentation dialog of the editor (PresentationsDialog.kt, the sheet of the Mac app): the
  * cloud AI writes a slide deck of the document as a web page, private to the workspace, which then
- * lives in the documents menu. Only the deck just made is shown here, to open or publish.
+ * lives in the documents menu. Only the deck just made is shown here, to open or share.
  */
 export function PresentationDialog({
   workspaceId,
@@ -100,20 +99,15 @@ export function PresentationDialog({
   );
 }
 
-/** The deck just made: it opens in a new tab, and can be published to copy its link. */
+/** The deck just made: it opens in a new tab, and can be shared. */
 function CreatedPresentation({
   workspaceId,
-  presentation: made,
+  presentation,
 }: {
   workspaceId: string;
   presentation: WebPresentation;
 }) {
-  const { publishPresentation } = useMenuActions();
-  const publish = useMutation({
-    mutationFn: () => publishPresentation.mutateAsync({ presentation: made, published: true }),
-  });
-  const presentation = publish.data ?? made;
-  const isPublic = presentation.url !== "";
+  const openDialog = useMenuDialogs((state) => state.open);
 
   return (
     <div className="flex items-center gap-3 rounded-lg border border-card-border px-3 py-2">
@@ -126,21 +120,15 @@ function CreatedPresentation({
         className="flex min-w-0 flex-1 flex-col"
       >
         <span className="truncate">{presentation.title.trim() || t("untitled")}</span>
-        <span className="truncate text-text-lighter">
-          {isPublic ? presentation.url : t("presentationPrivateHint")}
-        </span>
+        <span className="truncate text-text-lighter">{t("presentationPrivateHint")}</span>
       </a>
-      {isPublic ? (
-        <Button variant="ghost" onClick={() => copyLink(presentation.url)}>
-          <Copy size={14} aria-hidden />
-          {t("presentationCopyLink")}
-        </Button>
-      ) : (
-        <Button variant="ghost" disabled={publish.isPending} onClick={() => publish.mutate()}>
-          <Globe size={14} aria-hidden />
-          {t("publishToWeb")}
-        </Button>
-      )}
+      <Button
+        variant="ghost"
+        onClick={() => openDialog({ type: "sharePresentation", presentation })}
+      >
+        <Share2 size={14} aria-hidden />
+        {t("share")}
+      </Button>
     </div>
   );
 }

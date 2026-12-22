@@ -659,7 +659,7 @@ export const en = {
   presentation: "Presentation",
   presentationTitle: "Presentation",
   presentationExplanation:
-    "The AI writes a slide deck of this document as a web page. It shows in the documents menu, in the folder of this document. Only the members of the workspace can open it, until you publish it.",
+    "The AI writes a slide deck of this document as a web page. It shows in the documents menu, in the folder of this document. Only the members of the workspace can open it, until you share it.",
   presentationCreate: "Create presentation",
   presentationOpen: "Open presentation",
   presentationCopyLink: "Copy link",
@@ -705,13 +705,28 @@ export const en = {
   presentationPrivateHint: "Only the members of the workspace can open it",
   presentationOpening: "Opening the presentation…",
   presentationOpenFailed: "The presentation could not be opened. Please try again.",
-  presentationPublishTitle: "Publish “{title}”?",
-  presentationPublishWarning: "Anyone with the link will be able to open it.",
-  presentationUnpublishTitle: "Unpublish “{title}”?",
-  presentationUnpublishWarning:
-    "Its link will stop working. Only the members of the workspace will be able to open it.",
   presentationDeleteWarning: "The link of the presentation stops working for everyone.",
   presentationsDeleteWarning: "The links of the presentations stop working for everyone.",
+
+  // Sharing an item (a presentation) inside and outside the workspace.
+  share: "Share",
+  shareTitle: "Share “{title}”",
+  shareWhoCanOpen: "Who can open it",
+  shareWorkspace: "Workspace",
+  shareWorkspaceHint: "The members of the workspace, and the people you invite.",
+  shareAnyone: "Anyone with the link",
+  shareAnyoneHint: "No account needed.",
+  sharePeople: "People outside the workspace",
+  sharePeopleHint: "They get an email, and open it with a free account of that address.",
+  shareEmailPlaceholder: "name@example.com",
+  shareInvite: "Invite",
+  shareInvited: "Shared with {email}",
+  shareCanView: "Can view",
+  shareRemove: "Remove {email}",
+  shareLoadFailed: "Who can open this could not be loaded.",
+  shareChangeFailed: "The change could not be saved. Please try again.",
+  sharedNotFound: "This presentation doesn't exist, or it isn't shared with {email}.",
+  sharedOtherAccount: "Use another account",
 } as const;
 
 export type StringKey = keyof typeof en;

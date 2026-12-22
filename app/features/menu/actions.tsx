@@ -3,13 +3,12 @@ import {
   ExternalLink,
   FolderInput,
   FolderPlus,
-  Globe,
   Heart,
   HeartOff,
   Link as LinkIcon,
-  Lock,
   PencilLine,
   Plus,
+  Share2,
   Smile,
   SquarePen,
   Trash2,
@@ -91,20 +90,11 @@ export function useEntryActions(): (entry: MenuEntry, withCreate?: boolean) => M
     if (entry.kind === "presentation") {
       const { url } = entry.presentation;
       const isPublic = url !== "";
-      const publishItem: MenuItem = {
-        id: "publish",
-        label: isPublic ? t("unpublish") : t("publishToWeb"),
-        icon: isPublic ? (
-          <Lock size={ICON_SIZE} aria-hidden />
-        ) : (
-          <Globe size={ICON_SIZE} aria-hidden />
-        ),
-        onSelect: () =>
-          openDialog({
-            type: "publishPresentation",
-            presentation: entry.presentation,
-            published: !isPublic,
-          }),
+      const shareItem: MenuItem = {
+        id: "share",
+        label: t("share"),
+        icon: <Share2 size={ICON_SIZE} aria-hidden />,
+        onSelect: () => openDialog({ type: "sharePresentation", presentation: entry.presentation }),
       };
       return [
         {
@@ -135,7 +125,7 @@ export function useEntryActions(): (entry: MenuEntry, withCreate?: boolean) => M
               },
             ]
           : []),
-        publishItem,
+        shareItem,
         favoriteItem,
         moveItem,
         {

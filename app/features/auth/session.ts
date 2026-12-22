@@ -140,12 +140,40 @@ export function decideStart(
   return paths.app;
 }
 
+const RETURN_KEY = "writeopia.returnTo";
+
+/**
+ * Remembers a page to come back to after signing in, or creating an account, in this tab. Only
+ * pages of shared items: they are what someone without an account or a subscription opens.
+ */
+export function rememberReturn(path: string): void {
+  try {
+    window.sessionStorage.setItem(RETURN_KEY, path);
+  } catch {
+    // The link of the invitation still opens it once signed in.
+  }
+}
+
+/** The page to come back to, once: it is forgotten when read. */
+function takeReturn(): string | null {
+  try {
+    const path = window.sessionStorage.getItem(RETURN_KEY);
+    window.sessionStorage.removeItem(RETURN_KEY);
+    return path?.startsWith("/shared/") ? path : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Where the start goes once it knows the user: the subscription is only asked of a signed-in
- * user, and the workspaces only of one who has a subscription.
+ * user, and the workspaces only of one who has a subscription. Someone who signed in to open a
+ * shared item goes to it, with neither.
  */
 export async function findStart(user: User | null): Promise<string> {
   if (!user) return decideStart(null, false, [], null);
+  const returnTo = takeReturn();
+  if (returnTo) return returnTo;
   if (!(await hasSubscription())) return decideStart(user, false, [], null);
 
   const workspaces = await queryClient.fetchQuery(workspacesQuery);
@@ -154,10 +182,11 @@ export async function findStart(user: User | null): Promise<string> {
 
 /**
  * For the routes that need a session but not a subscription (the paywall, the password):
- * answers the user, or sends to the login.
+ * answers the user, or sends to the login, to come back to [returnTo] if given.
  */
-export async function requireSignedIn(): Promise<User> {
+export async function requireSignedIn(returnTo?: string): Promise<User> {
   const user = await loadSessionUser();
+  if (!user && returnTo !== undefined) rememberReturn(returnTo);
   // eslint-disable-next-line @typescript-eslint/only-throw-error -- how React Router redirects
   if (!user) throw redirect(paths.login);
   return user;
