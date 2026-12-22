@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { api, ApiError, NetworkError } from "~/core/api";
 import { ROOT_FOLDER_ID } from "~/core/models";
+import { type ItemAccess, itemAccessSchema } from "~/features/sharing/api";
 
 /**
  * The presentations of a workspace, written as web pages by the cloud AI (or by Claude Code in
@@ -145,6 +146,56 @@ export async function updatePresentation(
   return response.presentation ?? null;
 }
 
+/** Who may open the presentation. */
+export function getPresentationAccess(
+  workspaceId: string,
+  presentationId: string,
+  signal?: AbortSignal,
+): Promise<ItemAccess> {
+  return accessRequest(
+    api.get(`${presentationPath(workspaceId, presentationId)}/access`, itemAccessSchema, {
+      signal,
+    }),
+  );
+}
+
+/** Lets the person of [email], outside the workspace, open the presentation, and invites them. */
+export function sharePresentation(
+  workspaceId: string,
+  presentationId: string,
+  email: string,
+): Promise<ItemAccess> {
+  return accessRequest(
+    api.post(
+      `${presentationPath(workspaceId, presentationId)}/access`,
+      { email },
+      itemAccessSchema,
+    ),
+  );
+}
+
+/** Takes the presentation away from a person it was shared with. */
+export function unsharePresentation(
+  workspaceId: string,
+  presentationId: string,
+  accessId: string,
+): Promise<ItemAccess> {
+  return accessRequest(
+    api.delete(
+      `${presentationPath(workspaceId, presentationId)}/access/${encodeURIComponent(accessId)}`,
+      itemAccessSchema,
+    ),
+  );
+}
+
+async function accessRequest(request: Promise<ItemAccess>): Promise<ItemAccess> {
+  try {
+    return await request;
+  } catch (error) {
+    throw requestError(error, FAILED_SHARE);
+  }
+}
+
 /** Deletes the presentation: a public link stops working. Already gone is as good as deleted. */
 export async function deletePresentation(
   workspaceId: string,
@@ -159,6 +210,7 @@ export async function deletePresentation(
 }
 
 export const NOT_FOUND = "The presentation was not found. It may have been deleted.";
+const FAILED_SHARE = "The presentation could not be shared. Please try again.";
 const FAILED_OPEN = "The presentation could not be opened. Please try again.";
 const FAILED_LOAD = "The texts of the presentation could not be read. Please try again.";
 const FAILED_UPDATE = "The presentation could not be updated. Please try again.";

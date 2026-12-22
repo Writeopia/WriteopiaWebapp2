@@ -22,6 +22,9 @@ export default [
   route("back-to-app", "routes/back-to-app.tsx"),
   route("site/:documentId", "routes/site.tsx"),
 
+  // What an invitation links to: for a signed-in user, with or without a subscription.
+  route("shared/presentation/:presentationId", "routes/shared-presentation.tsx"),
+
   // Outside the shell of the app: it only leads to the page of the presentation.
   route("app/presentation/:presentationId", "routes/app/presentation.tsx"),
 

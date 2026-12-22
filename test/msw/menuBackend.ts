@@ -71,6 +71,19 @@ export function menuBackend(
     state.folders = state.folders.filter((folder) => folder.id !== folderId);
   };
 
+  /** The people the presentations are shared with (one list is enough here). */
+  let people: { id: string; email: string; createdAt: number }[] = [];
+  const accessOf = (presentationId: unknown) => {
+    const presentation = state.presentations.find((each) => each.id === presentationId);
+    return {
+      visibility: presentation?.published ? "public" : "workspace",
+      link: presentation?.published
+        ? presentation.url
+        : `https://app.test/shared/presentation/${String(presentationId)}`,
+      people,
+    };
+  };
+
   server.use(
     http.get(docs("/folder/:folderId/contents/preview"), ({ params }) =>
       HttpResponse.json({
@@ -230,6 +243,26 @@ export function menuBackend(
       }
       return HttpResponse.json({ presentation });
     }),
+
+    http.get(docs("/web-presentation/:presentationId/access"), ({ params }) =>
+      HttpResponse.json(accessOf(params.presentationId)),
+    ),
+    http.post(docs("/web-presentation/:presentationId/access"), async ({ request, params }) => {
+      const { email } = (await record(request)) as { email: string };
+      if (!email.includes("@")) {
+        return HttpResponse.json({ error: "Enter a valid email address." }, { status: 400 });
+      }
+      people.push({ id: `access-${email}`, email, createdAt: 1 });
+      return HttpResponse.json(accessOf(params.presentationId));
+    }),
+    http.delete(
+      docs("/web-presentation/:presentationId/access/:accessId"),
+      async ({ request, params }) => {
+        await record(request);
+        people = people.filter((person) => person.id !== params.accessId);
+        return HttpResponse.json(accessOf(params.presentationId));
+      },
+    ),
 
     http.delete(docs("/web-presentation/:presentationId"), async ({ request, params }) => {
       await record(request);

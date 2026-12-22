@@ -19,6 +19,24 @@ Entry template:
 
 ---
 
+## 2026-12-22 — Sharing presentations outside the workspace
+
+**Done**
+
+- `app/features/sharing`: the Share dialog (workspace or anyone with the link, people by email),
+  written for any item; presentations use it from their menu and from the Presentation dialog, in
+  place of "Publish to web" and "Unpublish".
+- `/shared/presentation/:id`, what the invitation links to: needs an account and nothing else. The
+  sign-in and the sign-up come back to it (`rememberReturn`, in the tab's session storage) before
+  the paywall and the choice of a workspace.
+
+**Verified**
+
+- `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, and `e2e/sharing.spec.ts` in Chromium
+  against a faked backend. Not against a real one.
+
+---
+
 ## 2026-12-19 — Workspaces — Workspace assistant
 
 Port of `application/features/workspace_assistant` of the Writeopia repository.

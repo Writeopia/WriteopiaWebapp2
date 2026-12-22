@@ -6,8 +6,14 @@ import { useLocation, useNavigate } from "react-router";
 import { t } from "~/core/i18n";
 import { type Document, type Folder, type Icon, ROOT_FOLDER_ID } from "~/core/models";
 import { Button, Dialog, Spinner, TextField } from "~/core/ui";
-import type { WebPresentation } from "~/features/presentations/api";
+import {
+  getPresentationAccess,
+  sharePresentation,
+  unsharePresentation,
+  type WebPresentation,
+} from "~/features/presentations/api";
 import { PresentationEditDialog } from "~/features/presentations/components/PresentationEditDialog";
+import { ShareDialog } from "~/features/sharing/ShareDialog";
 import { useWorkspace } from "~/features/workspaces/WorkspaceContext";
 
 import { useMenuActions } from "../actions";
@@ -42,11 +48,11 @@ export function MenuDialogs() {
           onClose={close}
         />
       );
-    case "publishPresentation":
+    case "sharePresentation":
       return (
-        <PublishPresentationDialog
+        <SharePresentationDialog
+          key={dialog.presentation.id}
           presentation={dialog.presentation}
-          published={dialog.published}
           onClose={close}
         />
       );
@@ -197,43 +203,30 @@ function DeleteDialog({ entries, onClose }: { entries: MenuEntry[]; onClose: () 
 }
 
 /** Asks before a presentation becomes public, or private again. */
-function PublishPresentationDialog({
-  presentation,
-  published,
+function SharePresentationDialog({
+  presentation: { id, title },
   onClose,
 }: {
   presentation: WebPresentation;
-  published: boolean;
   onClose: () => void;
 }) {
+  const { workspace } = useWorkspace();
   const { publishPresentation } = useMenuActions();
-  const title = presentation.title.trim() || t("presentationUntitled");
 
   return (
-    <Dialog
-      open
+    <ShareDialog
+      target={{
+        type: "presentation",
+        id,
+        title: title.trim() || t("presentationUntitled"),
+        load: (signal) => getPresentationAccess(workspace.id, id, signal),
+        share: (email) => sharePresentation(workspace.id, id, email),
+        remove: (accessId) => unsharePresentation(workspace.id, id, accessId),
+        setPublic: (published) =>
+          publishPresentation.mutateAsync({ presentationId: id, published }),
+      }}
       onClose={onClose}
-      title={t(published ? "presentationPublishTitle" : "presentationUnpublishTitle", { title })}
-      actions={
-        <>
-          <Button variant="secondary" onClick={onClose}>
-            {t("cancel")}
-          </Button>
-          <Button
-            onClick={() => {
-              publishPresentation.mutate({ presentation, published });
-              onClose();
-            }}
-          >
-            {published ? t("publish") : t("unpublish")}
-          </Button>
-        </>
-      }
-    >
-      <p className="text-sm text-text-light">
-        {published ? t("presentationPublishWarning") : t("presentationUnpublishWarning")}
-      </p>
-    </Dialog>
+    />
   );
 }
 

@@ -818,7 +818,7 @@ describe("MenuScreen, presentations", () => {
     expect(backend.state.presentations).toEqual([]);
   });
 
-  it("opens a private presentation through the app, and publishes it after confirming", async () => {
+  it("opens a private presentation through the app, and makes it public from Share", async () => {
     const backend = menuBackend({ presentations: [{ ...deck, url: "", published: false }] });
     renderFolder();
     await screen.findByRole("heading", { name: "Trip deck" });
@@ -827,27 +827,49 @@ describe("MenuScreen, presentations", () => {
       `/app/presentation/deck?workspaceId=${WORKSPACE_ID}`,
     );
 
-    await chooseAction("Trip deck", "Publish to web");
-    const dialog = screen.getByRole("dialog", { name: "Publish “Trip deck”?" });
-    expect(backend.state.presentations[0]?.published).toBe(false);
-    await userEvent.click(within(dialog).getByRole("button", { name: "Publish" }));
+    await chooseAction("Trip deck", "Share");
+    const dialog = screen.getByRole("dialog", { name: "Share “Trip deck”" });
+    expect(await within(dialog).findByRole("radio", { name: /^Workspace/ })).toBeChecked();
+    await userEvent.click(within(dialog).getByRole("radio", { name: /^Anyone with the link/ }));
 
     await waitFor(() =>
-      expect(card("Trip deck").querySelector("a")).toHaveAttribute("href", deck.url),
+      expect(within(dialog).getByRole("radio", { name: /^Anyone with the link/ })).toBeChecked(),
     );
-  });
+    expect(backend.state.presentations[0]?.published).toBe(true);
+    expect(card("Trip deck").querySelector("a")).toHaveAttribute("href", deck.url);
 
-  it("makes a public presentation private again, keeping it", async () => {
-    const backend = menuBackend({ presentations: [deck] });
-    renderFolder();
-
-    await chooseAction("Trip deck", "Unpublish");
-    const dialog = screen.getByRole("dialog", { name: "Unpublish “Trip deck”?" });
-    await userEvent.click(within(dialog).getByRole("button", { name: "Unpublish" }));
-
+    await userEvent.click(within(dialog).getByRole("radio", { name: /^Workspace/ }));
     await waitFor(() => expect(backend.state.presentations[0]?.published).toBe(false));
     expect(cardTitles()).toEqual(["Trip deck"]);
-    expect(backend.changes()).toEqual(["PUT /web-presentation/deck"]);
+  });
+
+  it("shares a presentation with a person outside, copies its link, and takes it away", async () => {
+    menuBackend({ presentations: [{ ...deck, url: "", published: false }] });
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    renderFolder();
+    await chooseAction("Trip deck", "Share");
+    const dialog = screen.getByRole("dialog", { name: "Share “Trip deck”" });
+    const email = await within(dialog).findByLabelText("People outside the workspace", {
+      selector: "input",
+    });
+
+    await userEvent.type(email, "bob{Enter}");
+    expect(await within(dialog).findByText("Enter a valid email address.")).toBeInTheDocument();
+
+    await userEvent.clear(email);
+    await userEvent.type(email, "bob@example.com");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Invite" }));
+    expect(await within(dialog).findByText("bob@example.com")).toBeInTheDocument();
+    expect(email).toHaveValue("");
+
+    await userEvent.click(within(dialog).getByRole("button", { name: "Copy link" }));
+    expect(writeText).toHaveBeenCalledWith("https://app.test/shared/presentation/deck");
+
+    await userEvent.click(within(dialog).getByRole("button", { name: "Remove bob@example.com" }));
+    await waitFor(() =>
+      expect(within(dialog).queryByText("bob@example.com")).not.toBeInTheDocument(),
+    );
   });
 
   it("copies the link of a presentation", async () => {

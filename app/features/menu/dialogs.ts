@@ -16,8 +16,8 @@ export type MenuDialog =
   | { type: "delete"; entries: MenuEntry[] }
   /** The texts and slides of a presentation the cloud AI made. */
   | { type: "editPresentation"; presentation: WebPresentation }
-  /** Asks before making a presentation public ([published]) or private again. */
-  | { type: "publishPresentation"; presentation: WebPresentation; published: boolean }
+  /** Who can open a presentation. */
+  | { type: "sharePresentation"; presentation: WebPresentation }
   /** [onMoved] is told the folder the entries are in, once moved and after an undo. */
   | { type: "move"; entries: MenuEntry[]; onMoved?: (folderId: string) => void };
 
