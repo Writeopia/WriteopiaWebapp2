@@ -72,6 +72,8 @@ export const en = {
   termsOfService: "Terms of Service",
   termsAgreeAnd: "and the",
   privacyPolicy: "Privacy Policy",
+  loginLegalNotice:
+    "By continuing, you acknowledge that you have read and agree to our {terms} and {privacy}.",
   legalLoadError: "Couldn't load this document.",
   legalEffectiveDate: "Effective {date}",
   registrationFailed: "Registration failed. Please try again.",
