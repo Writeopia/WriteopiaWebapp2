@@ -670,6 +670,38 @@ describe("MenuScreen, presentations", () => {
     expect(within(card("Trip deck")).getByText(/Presentation/)).toBeInTheDocument();
   });
 
+  it("splits the list into folders, documents and presentations", async () => {
+    window.localStorage.setItem(ARRANGEMENT_KEY, "list");
+    useMenuPreferences.getState().reload();
+    menuBackend({ folders: [work], documents: [groceries, trip], presentations: [deck] });
+    renderFolder();
+    await screen.findByRole("heading", { name: "Trip deck" });
+
+    const section = (name: string) => within(screen.getByRole("region", { name }));
+    expect(screen.getAllByRole("heading", { level: 2 }).map((title) => title.textContent)).toEqual([
+      "Folders",
+      "Documents",
+      "Presentations",
+    ]);
+    expect(cardTitles()).toEqual(["Work", "Groceries", "Trip", "Trip deck"]);
+    expect(section("Folders").getAllByRole("article")).toHaveLength(1);
+    expect(section("Documents").getAllByRole("article")).toHaveLength(2);
+    expect(section("Presentations").getAllByRole("article")).toHaveLength(1);
+  });
+
+  it("leaves out the empty sections of the list, and has none in the grid", async () => {
+    window.localStorage.setItem(ARRANGEMENT_KEY, "list");
+    useMenuPreferences.getState().reload();
+    menuBackend({ documents: [groceries] });
+    renderFolder();
+    await screen.findByRole("heading", { name: "Groceries" });
+    expect(screen.getAllByRole("region").map((region) => region.textContent)).toHaveLength(1);
+
+    await userEvent.click(screen.getByRole("button", { name: "Arrangement" }));
+    await userEvent.click(screen.getByRole("menuitemradio", { name: "Grid" }));
+    expect(screen.queryByRole("heading", { name: "Documents" })).not.toBeInTheDocument();
+  });
+
   it("keeps the folders and documents when the presentations can't be read", async () => {
     menuBackend({ documents: [groceries] });
     server.use(

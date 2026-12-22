@@ -32,6 +32,7 @@ import {
   entryIsFavorite,
   type MenuEntry,
   type OrderBy,
+  sectionsOf,
 } from "../model";
 import { appPaths } from "../paths";
 import { useMenuPreferences } from "../preferences";
@@ -174,6 +175,24 @@ export function MenuScreen({ view }: { view: MenuView }) {
       ? (data.tags.find((tag) => tag.id === view.tagId)?.name ?? t("tagUnknown"))
       : null;
 
+  const renderEntry = (entry: MenuEntry) => (
+    <EntryCard
+      key={entry.id}
+      entry={entry}
+      arrangement={arrangement}
+      selected={picked.has(entry.id)}
+      selecting={selecting}
+      actions={entryActions(entry)}
+      onToggle={() => dispatch({ type: "toggle", id: entry.id })}
+      onContextMenu={(event: MouseEvent) => {
+        event.preventDefault();
+        setContextMenu({ entry, position: { x: event.clientX, y: event.clientY } });
+      }}
+      dragEntries={() => (picked.has(entry.id) ? selected : [entry])}
+      onDropEntries={actions.move}
+    />
+  );
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       <TopBar>
@@ -234,26 +253,22 @@ export function MenuScreen({ view }: { view: MenuView }) {
           <LoadError error={contents.error} onRetry={() => void contents.refetch()} />
         ) : entries.length === 0 ? (
           <EmptyState view={view} onCreate={() => createDocument(folderId)} />
-        ) : (
-          <div className={arrangementClasses[arrangement]}>
-            {entries.map((entry) => (
-              <EntryCard
-                key={entry.id}
-                entry={entry}
-                arrangement={arrangement}
-                selected={picked.has(entry.id)}
-                selecting={selecting}
-                actions={entryActions(entry)}
-                onToggle={() => dispatch({ type: "toggle", id: entry.id })}
-                onContextMenu={(event: MouseEvent) => {
-                  event.preventDefault();
-                  setContextMenu({ entry, position: { x: event.clientX, y: event.clientY } });
-                }}
-                dragEntries={() => (picked.has(entry.id) ? selected : [entry])}
-                onDropEntries={actions.move}
-              />
+        ) : arrangement === "list" ? (
+          <div className="flex flex-col gap-4">
+            {sectionsOf(entries).map((section) => (
+              <section key={section.kind} aria-labelledby={`menu-section-${section.kind}`}>
+                <h2
+                  id={`menu-section-${section.kind}`}
+                  className="mb-2 px-1 text-xs font-semibold tracking-wide text-text-lighter uppercase"
+                >
+                  {t(SECTION_TITLES[section.kind])}
+                </h2>
+                <div className={arrangementClasses.list}>{section.entries.map(renderEntry)}</div>
+              </section>
             ))}
           </div>
+        ) : (
+          <div className={arrangementClasses[arrangement]}>{entries.map(renderEntry)}</div>
         )}
       </div>
 
@@ -292,6 +307,12 @@ export function MenuScreen({ view }: { view: MenuView }) {
     </div>
   );
 }
+
+const SECTION_TITLES = {
+  folder: "folders",
+  document: "documents",
+  presentation: "presentations",
+} as const satisfies Record<MenuEntry["kind"], string>;
 
 const arrangementClasses: Record<Arrangement, string> = {
   grid: "grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-4",

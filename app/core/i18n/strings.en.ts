@@ -215,6 +215,8 @@ export const en = {
   documentsGraph: "Documents graph",
   settings: "Settings",
   folders: "Folders",
+  documents: "Documents",
+  presentations: "Presentations",
   tags: "Tags",
   sideMenu: "Side menu",
   openSideMenu: "Open the side menu",

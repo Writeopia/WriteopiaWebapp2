@@ -122,3 +122,16 @@ export function reparentEntry(entry: MenuEntry, parentId: string): MenuEntry {
       return { ...entry, presentation: { ...entry.presentation, folderId: parentId } };
   }
 }
+
+/** One group of the list arrangement: the entries of a kind, in the order they came. */
+export type MenuSection = { kind: MenuEntry["kind"]; entries: MenuEntry[] };
+
+const SECTION_ORDER = ["folder", "document", "presentation"] as const;
+
+/** The entries split by kind, as the list shows them in every app. Empty sections are left out. */
+export function sectionsOf(entries: readonly MenuEntry[]): MenuSection[] {
+  return SECTION_ORDER.map((kind) => ({
+    kind,
+    entries: entries.filter((entry) => entry.kind === kind),
+  })).filter((section) => section.entries.length > 0);
+}
