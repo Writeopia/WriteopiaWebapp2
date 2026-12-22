@@ -149,27 +149,93 @@ describe("the account section", () => {
       vi.restoreAllMocks();
     });
 
-    it("opens the Stripe Customer Portal", async () => {
-      const url = "https://billing.stripe.com/p/session/test_123";
+    const url = "https://billing.stripe.com/p/session/test_123";
+    const payment = {
+      id: "in_1",
+      amountCents: 499,
+      currency: "USD",
+      amountText: "$4.99",
+      paidAt: 1_800_000_000_000,
+      paidAtText: "December 6, 2026",
+    };
+
+    function subscribed(subscription: Record<string, unknown>) {
+      server.use(
+        http.get(apiUrl("/billing/subscription"), () => HttpResponse.json(subscription)),
+        http.get(apiUrl("/billing/payments"), () => HttpResponse.json({ payments: [payment] })),
+      );
+    }
+
+    async function manage() {
+      const button = { name: "Manage subscription" };
+      await userEvent.click(await within(dialog()).findByRole("button", button));
+      return screen.findByRole("dialog", button);
+    }
+
+    it("shows a Stripe one with its payments, and opens the Customer Portal", async () => {
+      subscribed({ source: "stripe", renews: true, periodEndText: "January 6, 2027" });
       server.use(http.post(apiUrl("/billing/portal"), () => HttpResponse.json({ url })));
       const open = vi.spyOn(browser, "open").mockImplementation(() => undefined);
       renderSettings();
 
-      await userEvent.click(within(dialog()).getByRole("button", { name: "Manage subscription" }));
+      const managing = await manage();
+      expect(within(managing).getByText("Active")).toBeInTheDocument();
+      expect(within(managing).getByText("Renews on January 6, 2027")).toBeInTheDocument();
+      expect(await within(managing).findByText("$4.99")).toBeInTheDocument();
+      expect(within(managing).getByText("December 6, 2026")).toBeInTheDocument();
 
+      await userEvent.click(within(managing).getByRole("button", { name: "Manage payment" }));
       await waitFor(() => expect(open).toHaveBeenCalledWith(url));
     });
 
-    it("says when the subscription was not bought on the web", async () => {
+    it("shows until when a cancelled one lasts, and when Stripe can't be opened", async () => {
+      subscribed({ source: "stripe", renews: false, periodEndText: "January 6, 2027" });
       server.use(
-        http.post(apiUrl("/billing/portal"), () => new HttpResponse(null, { status: 404 })),
+        http.get(apiUrl("/billing/payments"), () => HttpResponse.json({ payments: [] })),
+        http.post(apiUrl("/billing/portal"), () => new HttpResponse(null, { status: 503 })),
       );
       renderSettings();
 
-      await userEvent.click(within(dialog()).getByRole("button", { name: "Manage subscription" }));
+      const managing = await manage();
+      expect(
+        within(managing).getByText("Cancelled. Premium until January 6, 2027"),
+      ).toBeInTheDocument();
+      expect(await within(managing).findByText("No payments yet.")).toBeInTheDocument();
 
-      expect(await within(dialog()).findByRole("alert")).toHaveTextContent(
-        "This subscription was not bought on the web, so it can't be managed here.",
+      await userEvent.click(within(managing).getByRole("button", { name: "Manage payment" }));
+      expect(await within(managing).findByRole("alert")).toHaveTextContent(
+        "Could not open the payment page. Please try again.",
+      );
+    });
+
+    it("sends a Google Play one to Google Play", async () => {
+      subscribed({ source: "google_play", renews: true, periodEndText: "January 6, 2027" });
+      renderSettings();
+
+      const managing = await manage();
+      expect(within(managing).getByText("Paid through Google Play")).toBeInTheDocument();
+      expect(
+        await within(managing).findByText("Your Google Play payments are listed in Google Play."),
+      ).toBeInTheDocument();
+      expect(within(managing).getByRole("link", { name: "Manage payment" })).toHaveAttribute(
+        "href",
+        "https://play.google.com/store/account/subscriptions?sku=writeopia_premium&package=io.writeopia",
+      );
+    });
+
+    it("can be read again after a failure, and hides when nobody pays", async () => {
+      server.use(
+        http.get(apiUrl("/billing/subscription"), () => new HttpResponse(null, { status: 503 }), {
+          once: true,
+        }),
+      );
+      renderSettings();
+
+      expect(await within(dialog()).findByText("Could not load the subscription.")).toBeVisible();
+      await userEvent.click(within(dialog()).getByRole("button", { name: "Retry" }));
+
+      await waitFor(() =>
+        expect(within(dialog()).queryByText("Subscription")).not.toBeInTheDocument(),
       );
     });
   });

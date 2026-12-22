@@ -98,6 +98,49 @@ export function lockedCurrency(error: unknown): string | null {
   }
 }
 
+/** Google Play's page of the subscriptions of the Google account of the browser, this one first. */
+export const GOOGLE_PLAY_SUBSCRIPTIONS =
+  "https://play.google.com/store/account/subscriptions?sku=writeopia_premium&package=io.writeopia";
+
+const billingSubscriptionSchema = z.object({
+  /** "stripe" or "google_play"; none when nothing pays: free, or premium given by hand. */
+  source: z.string().nullish(),
+  /** Whether it renews at the end of the period; false once cancelled. */
+  renews: z.boolean(),
+  /** The day the period paid for ends, written by the backend for the languages sent. */
+  periodEndText: z.string().nullish(),
+});
+
+export type BillingSubscription = z.infer<typeof billingSubscriptionSchema>;
+
+const billingPaymentsSchema = z.object({
+  payments: z.array(z.object({ id: z.string(), amountText: z.string(), paidAtText: z.string() })),
+});
+
+/** Days and amounts written in English, like the page around them, for the browser's region. */
+function dateQuery() {
+  const english = browserLanguages().filter((each) => /^en\b/i.test(each));
+  return {
+    languages: english.length > 0 ? english.join(",") : "en-US",
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  };
+}
+
+/** Who pays the user's subscription, and until when. Read again on coming back to the page. */
+export const billingSubscriptionQuery = {
+  queryKey: ["billing", "subscription"],
+  queryFn: () =>
+    api.get("/billing/subscription", billingSubscriptionSchema, { query: dateQuery() }),
+  staleTime: 0,
+} as const;
+
+/** What the user paid with Stripe, newest first. Google Play payments are only seen there. */
+export const billingPaymentsQuery = {
+  queryKey: ["billing", "payments"],
+  queryFn: async () =>
+    (await api.get("/billing/payments", billingPaymentsSchema, { query: dateQuery() })).payments,
+} as const;
+
 /** The Stripe Customer Portal of the signed-in user. 404: no subscription paid with Stripe. */
 export async function createBillingPortal(): Promise<string> {
   return (await api.post("/billing/portal", undefined, billingUrlSchema)).url;

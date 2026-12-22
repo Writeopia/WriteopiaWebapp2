@@ -206,9 +206,18 @@ export const en = {
     "We have started deleting your account and all your notes. This may take a few minutes. You can safely log out now.",
   account: "Account: {name} - {tier}",
   manageSubscription: "Manage subscription",
-  manageSubscriptionFailed: "Could not open the subscription page. Please try again.",
-  manageSubscriptionNotHere:
-    "This subscription was not bought on the web, so it can't be managed here.",
+  subscription: "Subscription",
+  subscriptionActive: "Active",
+  subscriptionRenewsOn: "Renews on {day}",
+  subscriptionEndsOn: "Cancelled. Premium until {day}",
+  subscriptionGooglePlay: "Paid through Google Play",
+  subscriptionLoadFailed: "Could not load the subscription.",
+  managePayment: "Manage payment",
+  managePaymentFailed: "Could not open the payment page. Please try again.",
+  paymentHistory: "Payment history",
+  noPayments: "No payments yet.",
+  paymentsLoadFailed: "Could not load the payments.",
+  googlePlayPayments: "Your Google Play payments are listed in Google Play.",
 
   // Shell
   search: "Search",
