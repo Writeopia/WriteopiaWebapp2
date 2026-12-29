@@ -102,8 +102,11 @@ export function lockedCurrency(error: unknown): string | null {
 export const GOOGLE_PLAY_SUBSCRIPTIONS =
   "https://play.google.com/store/account/subscriptions?sku=writeopia_premium&package=io.writeopia";
 
+/** Apple's page of the subscriptions of the signed-in Apple ID (bought in the iOS/macOS app). */
+export const APP_STORE_SUBSCRIPTIONS = "https://apps.apple.com/account/subscriptions";
+
 const billingSubscriptionSchema = z.object({
-  /** "stripe" or "google_play"; none when nothing pays: free, or premium given by hand. */
+  /** "stripe", "google_play" or "app_store"; none when nothing pays: free, or premium given by hand. */
   source: z.string().nullish(),
   /** Whether it renews at the end of the period; false once cancelled. */
   renews: z.boolean(),

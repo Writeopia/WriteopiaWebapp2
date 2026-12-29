@@ -223,6 +223,21 @@ describe("the account section", () => {
       );
     });
 
+    it("sends an App Store one to the App Store", async () => {
+      subscribed({ source: "app_store", renews: true, periodEndText: "January 6, 2027" });
+      renderSettings();
+
+      const managing = await manage();
+      expect(within(managing).getByText("Paid through the App Store")).toBeInTheDocument();
+      expect(
+        await within(managing).findByText("Your App Store payments are listed in the App Store."),
+      ).toBeInTheDocument();
+      expect(within(managing).getByRole("link", { name: "Manage payment" })).toHaveAttribute(
+        "href",
+        "https://apps.apple.com/account/subscriptions",
+      );
+    });
+
     it("can be read again after a failure, and hides when nobody pays", async () => {
       server.use(
         http.get(apiUrl("/billing/subscription"), () => new HttpResponse(null, { status: 503 }), {
