@@ -4,6 +4,7 @@ import { useState } from "react";
 import { t } from "~/core/i18n";
 import { Button, buttonClasses, Dialog } from "~/core/ui";
 import {
+  APP_STORE_SUBSCRIPTIONS,
   billingPaymentsQuery,
   type BillingSubscription,
   billingSubscriptionQuery,
@@ -55,7 +56,18 @@ export function SubscriptionGroup() {
 const paidWithGooglePlay = (subscription: BillingSubscription) =>
   subscription.source === "google_play";
 
-/** Active or cancelled, when it renews or ends, and whether Google Play charges it. */
+const paidWithAppStore = (subscription: BillingSubscription) =>
+  subscription.source === "app_store";
+
+/** The page of the store that charges the subscription; none when Stripe does. */
+const storePage = (subscription: BillingSubscription) =>
+  paidWithGooglePlay(subscription)
+    ? GOOGLE_PLAY_SUBSCRIPTIONS
+    : paidWithAppStore(subscription)
+      ? APP_STORE_SUBSCRIPTIONS
+      : undefined;
+
+/** Active or cancelled, when it renews or ends, and whether Google Play or the App Store charges it. */
 function SubscriptionStatus({ subscription }: { subscription: BillingSubscription }) {
   const day = subscription.periodEndText;
 
@@ -66,13 +78,14 @@ function SubscriptionStatus({ subscription }: { subscription: BillingSubscriptio
         <p>{t(subscription.renews ? "subscriptionRenewsOn" : "subscriptionEndsOn", { day })}</p>
       )}
       {paidWithGooglePlay(subscription) && <p>{t("subscriptionGooglePlay")}</p>}
+      {paidWithAppStore(subscription) && <p>{t("subscriptionAppStore")}</p>}
     </div>
   );
 }
 
 /**
  * The status, the payments made, and "Manage payment": the page of whoever charges the
- * subscription, Google Play or Stripe (cancel, change the card, see the invoices).
+ * subscription, Google Play, the App Store or Stripe (cancel, change the card, see the invoices).
  */
 function ManageSubscriptionDialog({
   subscription,
@@ -84,6 +97,8 @@ function ManageSubscriptionDialog({
   const payments = useQuery(billingPaymentsQuery);
   const portal = useMutation({ mutationFn: createBillingPortal });
   const googlePlay = paidWithGooglePlay(subscription);
+  const appStore = paidWithAppStore(subscription);
+  const store = storePage(subscription);
 
   return (
     <Dialog
@@ -95,9 +110,9 @@ function ManageSubscriptionDialog({
           <Button variant="secondary" onClick={onClose}>
             {t("close")}
           </Button>
-          {googlePlay ? (
+          {store ? (
             <a
-              href={GOOGLE_PLAY_SUBSCRIPTIONS}
+              href={store}
               target="_blank"
               rel="noreferrer"
               className={buttonClasses()}
@@ -137,6 +152,8 @@ function ManageSubscriptionDialog({
             )}
             {googlePlay ? (
               <p className="text-sm">{t("googlePlayPayments")}</p>
+            ) : appStore ? (
+              <p className="text-sm">{t("appStorePayments")}</p>
             ) : (
               payments.data?.length === 0 && <p className="text-sm">{t("noPayments")}</p>
             )}

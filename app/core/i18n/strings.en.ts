@@ -211,6 +211,7 @@ export const en = {
   subscriptionRenewsOn: "Renews on {day}",
   subscriptionEndsOn: "Cancelled. Premium until {day}",
   subscriptionGooglePlay: "Paid through Google Play",
+  subscriptionAppStore: "Paid through the App Store",
   subscriptionLoadFailed: "Could not load the subscription.",
   managePayment: "Manage payment",
   managePaymentFailed: "Could not open the payment page. Please try again.",
@@ -218,6 +219,7 @@ export const en = {
   noPayments: "No payments yet.",
   paymentsLoadFailed: "Could not load the payments.",
   googlePlayPayments: "Your Google Play payments are listed in Google Play.",
+  appStorePayments: "Your App Store payments are listed in the App Store.",
 
   // Shell
   search: "Search",
